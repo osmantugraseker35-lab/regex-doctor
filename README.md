@@ -1,13 +1,29 @@
 # Regex Doctor
 
-[Türkçe](#türkçe-kördüğüm)
+Finds JavaScript regexes that hang on certain strings and writes a fast replacement that matches the same.
 
-Finds JavaScript regexes that hang on a hostile string (ReDoS), shows the string, and writes a replacement that is proven to match exactly the same way.
+**[Open in the browser](https://osmantugraseker35-lab.github.io/regex-doctor/?lang=en)** · **[Download for Windows](https://github.com/osmantugraseker35-lab/regex-doctor/releases/latest/download/regex-doctor.exe)**
 
-**[Try it in the browser](https://osmantugraseker35-lab.github.io/regex-doctor/)**: paste a regex, or open a source file.
+English · [Türkçe](#türkçe-kördüğüm)
+
+![Regex Doctor](docs/screenshot-en.webp)
+
+It finds which JavaScript regex hangs on which string (ReDoS) and writes in its place a fast one that is proven to match the same on every string. In Turkish the app is called kördüğüm.
+
+`/^(\w+\s?)*$/` looks harmless and passes the tests. A 55-character string that fails at the end keeps it busy for seconds, an 80-character one for hours. Node runs on a single thread, so the server can answer no one meanwhile.
+
+## Download
+
+For Windows: [regex-doctor.exe](https://github.com/osmantugraseker35-lab/regex-doctor/releases/latest/download/regex-doctor.exe). Download and double-click; no installation. It is the same page as the browser demo.
+
+It is unsigned, so Windows warns on first launch: "More info", then "Run anyway". It needs WebView2, which Windows 11 includes, and checks GitHub for a new version once at each launch.
+
+If you use the old `kordugum.exe`, it cannot update itself: download `regex-doctor.exe` once by hand. Your saved data stays.
+
+## Usage
 
 ```sh
-npx github:osmantugraseker35-lab/regex-doctor src
+npx github:osmantugraseker35-lab/regex-doctor src --lang en
 ```
 
 ```
@@ -29,7 +45,11 @@ It takes files, folders or a single `'/regex/'`. The exit code is 1 when somethi
 
 To skip a regex, write `kordugum: ignore` on its line or the line above.
 
-ESLint, with `npm install -D github:osmantugraseker35-lab/regex-doctor`:
+### ESLint
+
+```sh
+npm install -D github:osmantugraseker35-lab/regex-doctor
+```
 
 ```js
 import kordugum from 'kordugum/eslint';
@@ -39,25 +59,80 @@ export default [kordugum.configs.recommended];
 
 `eslint --fix` applies the fixes. To change the limit: `'kordugum/slow-regex': ['error', { maxLength: 5000 }]`
 
-**How it works.** The regex becomes an automaton and is checked for strings that can be read along many paths. A candidate fix is kept only after both engines are walked side by side through every state they can reach, including capture groups and match position. One differing state throws the candidate away.
+### From code
 
-In 23,704 regexes collected from popular npm packages it found 76 exponential ones, and all 76 really did hang Node.
+```js
+import { build, equal, inspect, parse } from 'kordugum';
 
-## Download
+const found = inspect(/(a+)+$/);
+found.kind;                  // 'stuck'
+found.fix.source;            // '(?<!a)(a+)$'
+build(found.attack, 5);      // 'aaaaa0'
 
-If you use the old `kordugum.exe`, it cannot update itself: download `regex-doctor.exe` once by hand. Your saved data stays.
+equal(parse('a|ab'), parse('ab|a'));  // { kind: 'different', text: 'ab' }
+```
 
-[regex-doctor.exe](https://github.com/osmantugraseker35-lab/regex-doctor/releases/latest/download/regex-doctor.exe) for Windows runs the same page as the browser demo, no installation. It is unsigned, so Windows warns on first launch: "More info", then "Run anyway". It needs WebView2, which Windows 11 includes, and checks GitHub for an update once at each launch.
+## How it works
 
-## Türkçe: kördüğüm
+**Finding.** A backtracking engine tries every way of reading a string. The regex is turned into an automaton and examined for how many different ways the same string can be read: if there are two paths from a state back to itself on the same letters, the count grows exponentially; if loops reading the same letters follow one another, it grows with the square or cube of the length. The engine stops at the first match, so the paths tried earlier are part of the state too, and `/^(a+)+/` is not blamed for nothing. The string found is run in an engine that counts steps, and nothing is reported unless the time is seen to grow.
+
+**Fixing.** Small changes that stop a string being read two ways are tried: adding `(?!\w)` or `(?<!\s)`, excluding the next letter instead of `.*?`, leaving the backslash to one branch in `\\.|[^"]`, dropping a redundant branch, unrolling a nested loop and so on. This step only produces candidates; the proof decides whether they are right.
+
+**Proof.** The old and new regex are walked side by side. Each state holds the next paths of both engines in priority order, with where each capture group starts. The number of reachable states is finite, so all are visited. If even one matches differently, the fix is thrown away and you keep the string on which they differ. Match position, groups and the following matches are compared, so `replace` and `split` give the same result too.
+
+## Measurements
+
+On 23,704 distinct regexes collected from popular npm packages, totals only:
+
+| Verdict | Regexes | |
+| --- | ---: | --- |
+| Linear | 20,639 | proven |
+| Slow (n² and above) | 2,692 | 654 became linear, 87 got lighter |
+| Exponential | 76 | 38 became linear, 8 got lighter |
+| Undecided | 297 | |
+
+The strings found were also tried in Node 26's own engine: all 76 exponential ones and 2,677 of the 2,692 slow ones really did slow down. In the other 15 the engine looks at fixed letters and skips most of the string. Looking at one regex takes 0.2 ms at the median.
+
+Against [recheck](https://github.com/makenowjust-labs/recheck), which does the same job, the verdicts agreed on 3,875 of a sample of 4000 regexes. No regex recheck found slow was called safe here. Six regexes it called safe did slow down in Node. With a 1.5 second limit per regex recheck was undecided on 71, this tool without a limit on 60. Total time was 332 seconds for recheck and 78 here.
+
+Most slow ones have no fix, because a linear regex matching the same as `/\?.*$/` usually cannot be written. The remedy there is to limit the string length before the regex.
+
+`node olcum/paketler.ts node_modules --recheck` repeats the measurement on a given folder.
+
+The tests generate random regexes and compare the results with Node's own engine: matches on 6000 regexes, the "same" or "different" verdict on 20,000 pairs, and the matching of the fixed version of every slow regex found. The generated regexes change on every CI run.
+
+## Limits
+
+- Regexes with backreferences (`\1`) are examined but no fix is proposed. Where lookarounds are longer than one character, a fix cannot touch the lookaround itself.
+- If `lastIndex` is set by hand, the added `(?<!…)` can change the result.
+- The time given is an estimate from the engine's average speed. New Chrome speeds up some regexes that start with a loop, such as `/a+b/`, on its own; Node 26 does not yet.
+- `new RegExp(…)` is seen only when called with a constant string. Those are reported but not changed in the file.
+
+## Development
+
+```sh
+npm ci
+npm test
+npm run sayfa   # demo page, into dist-sayfa
+```
+
+Needs Node 24 or newer. The ambiguity criterion comes from Weber and Seidl, "On the degree of ambiguity of finite automata", 1991.
+
+[MIT](LICENSE)
+
+---
+
+# Türkçe: kördüğüm
+
+Belirli metinlerde kilitlenen JavaScript regexlerini bulup aynı eşleşen hızlı karşılığını yazar.
+
+**[Tarayıcıda aç](https://osmantugraseker35-lab.github.io/regex-doctor/?lang=tr)** · **[Windows için indir](https://github.com/osmantugraseker35-lab/regex-doctor/releases/latest/download/regex-doctor.exe)**
+
+[English](#regex-doctor) · Türkçe
+
+![Regex Doctor, Türkçe arayüz](docs/screenshot-tr.webp)
 
 JavaScript regex'lerinden hangisinin hangi metinle kilitlendiğini bulur. Yerine, her metinde aynı eşleştiğini kanıtladığı hızlı karşılığını yazar.
-
-*[English below](#english)*
-
-**[Tarayıcıda dene](https://osmantugraseker35-lab.github.io/regex-doctor/)**
-
-![Deneme sayfası: /^(\w+\s?)*$/ 56 karakterle bir saniye kilitleniyor, aynı harfler döngünün üç turuna da dört turuna da bölünebiliyor, \w+ ardına (?!\w) eklenince çözülüyor](docs/sayfa.png)
 
 `/^(\w+\s?)*$/` masum görünür, testlerden de geçer. Sonu tutmayan 55 karakterlik bir metin ise onu saniyelerce, 80 karakterlik bir metin saatlerce uğraştırır. Node tek iş parçacığında çalıştığı için o sırada sunucu kimseye yanıt veremez.
 
