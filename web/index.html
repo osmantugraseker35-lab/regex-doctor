@@ -31,6 +31,16 @@
       </form>
       <div id="sonuc" aria-live="polite"></div>
 
+      <section id="dosya">
+        <h2>Dosyandaki bütün regexler</h2>
+        <p>JavaScript ya da TypeScript dosyanı aç, sayfaya sürükle ya da kodu yapıştır. Dosya bilgisayarından çıkmaz.</p>
+        <label for="kod" class="gizli">Kod</label>
+        <textarea id="kod" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Kodu buraya yapıştır"></textarea>
+        <button type="button" id="dosya-ac" class="kopyala">Dosya aç</button>
+        <input type="file" id="dosyalar" accept=".js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx" multiple hidden />
+        <div id="dosya-sonuc" aria-live="polite"></div>
+      </section>
+
       <section id="esit">
         <h2>İki regex aynı mı?</h2>
         <p>Metin denemez, kanıtlar: ya her metinde aynı yerleri aynı gruplarla yakalarlar ya da ayrıldıkları metin çıkar.</p>

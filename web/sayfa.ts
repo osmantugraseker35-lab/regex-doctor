@@ -1,6 +1,7 @@
 import type { Danger, Equality, Report } from '../src/index.ts';
 import { type Attack, build } from '../src/attack.ts';
 import type { Answer, Ask } from './isci.ts';
+import { type Spot, scan } from './tara.ts';
 import type { Lap, RaceJob } from './yaris.ts';
 
 type Child = Node | string;
@@ -349,6 +350,106 @@ for (const box of [left, right]) {
   });
 }
 $('#esit form').addEventListener('submit', (event) => event.preventDefault());
+
+const [code, files] = [$<HTMLTextAreaElement>('#kod'), $<HTMLInputElement>('#dosyalar')];
+const scanner = new Asker();
+let scanning = 0;
+
+const inspectSpot = ({ source, flags }: Spot) => new Promise<Report | string>((resolve) => {
+  scanner.ask({ kind: 'inspect', source, flags }, (answer) => resolve('report' in answer ? answer.report : 'error' in answer ? answer.error : ''));
+});
+
+function verdict(report: Report | string): [string, string] {
+  if (typeof report === 'string') return ['', report];
+  if (report.kind === 'safe') return ['iyi', 'Düğüm yok'];
+  if (report.kind === 'unknown') return ['', 'Karar verilemedi'];
+  return ['kotu', `${number.format(report.growth.second)} karakter bir saniye kilitler${report.fix ? ', çözümü var' : ''}`];
+}
+
+function saveFile(name: string, text: string): void {
+  const link = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+/** Aynı regex birkaç yerde geçebilir, bir kez bakılır. */
+async function scanFiles(sources: { name: string; text: string }[]): Promise<void> {
+  const mine = ++scanning;
+  const place = $('#dosya-sonuc');
+  const all = sources.flatMap(({ name, text }) => scan(text).map((spot) => ({ ...spot, name, text })));
+  if (all.length === 0) return place.replaceChildren(...(sources.some(({ text }) => text.trim()) ? [el('p', {}, 'Bu kodda regex yok.')] : []));
+  const status = el('p', { class: 'karar' });
+  const list = el('ul', { class: 'bulunanlar' });
+  const actions = el('p');
+  place.replaceChildren(status, actions, list);
+  const known = new Map<string, Report | string>();
+  const fixes = new Map<string, { start: number; end: number; text: string }[]>();
+  let bad = 0;
+  for (const [i, spot] of all.entries()) {
+    status.textContent = `${number.format(i + 1)} / ${number.format(all.length)} regexe bakılıyor`;
+    const text = `/${spot.source}/${spot.flags}`;
+    const report = known.get(text) ?? (await inspectSpot(spot));
+    if (mine !== scanning) return;
+    known.set(text, report);
+    const [kind, words] = verdict(report);
+    if (kind === 'iyi') continue;
+    if (kind === 'kotu') bad++;
+    if (typeof report !== 'string' && 'fix' in report && report.fix && spot.literal) {
+      fixes.set(spot.name, [...(fixes.get(spot.name) ?? []), { start: spot.start, end: spot.end, text: `/${report.fix.source}/${spot.flags}` }]);
+    }
+    const show = el('button', { type: 'button' }, text);
+    show.onclick = () => {
+      input.value = text;
+      run();
+      input.scrollIntoView({ block: 'center' });
+      input.focus();
+    };
+    const line = spot.text.slice(0, spot.start).split('\n').length;
+    const item = el('li', {}, show, el('span', { class: kind }, words), el('span', {}, `${spot.name}${spot.name ? ', ' : ''}${number.format(line)}. satır`));
+    // Kilitlenenler üstte durur.
+    if (kind === 'kotu') list.insertBefore(item, list.children[bad - 1] ?? null);
+    else list.append(item);
+  }
+  status.className = `karar ${bad ? 'kotu' : 'iyi'}`;
+  status.textContent = bad ? `${number.format(all.length)} regexten ${number.format(bad)} tanesi kilitlenebilir.` : `${number.format(all.length)} regex var, kilitlenen yok.`;
+  for (const [name, changes] of fixes) {
+    const label = `${name ? `${name}: ` : ''}çözülmüş hâlini indir (${number.format(changes.length)} regex)`;
+    const button = el('button', { type: 'button', class: 'kopyala' }, label);
+    button.onclick = () => {
+      let text = sources.find((each) => each.name === name)!.text;
+      for (const change of changes.toReversed()) text = text.slice(0, change.start) + change.text + text.slice(change.end);
+      saveFile(name || 'kod.js', text);
+    };
+    actions.append(button, ' ');
+  }
+}
+
+async function openFiles(chosen: Iterable<File>): Promise<void> {
+  const read = await Promise.all([...chosen].map(async (file) => ({ name: file.name, text: await file.text() })));
+  if (read.length === 0) return;
+  code.value = '';
+  await scanFiles(read);
+}
+
+let waitingCode = 0;
+code.addEventListener('input', () => {
+  clearTimeout(waitingCode);
+  waitingCode = window.setTimeout(() => void scanFiles([{ name: '', text: code.value }]), 350);
+});
+$<HTMLButtonElement>('#dosya-ac').onclick = () => files.click();
+files.addEventListener('change', () => {
+  void openFiles(files.files!);
+  files.value = '';
+});
+document.addEventListener('dragover', (event) => {
+  if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+});
+document.addEventListener('drop', (event) => {
+  if (!event.dataTransfer?.files.length) return;
+  event.preventDefault();
+  $('#dosya').scrollIntoView();
+  void openFiles(event.dataTransfer.files);
+});
 
 const shared = () => {
   try {

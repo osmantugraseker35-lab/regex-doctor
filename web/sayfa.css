@@ -62,7 +62,8 @@ a {
 }
 
 code,
-input {
+input,
+textarea {
   font-family: var(--mono);
 }
 
@@ -75,7 +76,8 @@ label {
   font-weight: 600;
 }
 
-input {
+input,
+textarea {
   width: 100%;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--soluk);
@@ -270,6 +272,62 @@ ins {
 
 .kopyala:hover {
   border-color: var(--yazi);
+}
+
+.gizli {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+#dosya textarea {
+  display: block;
+  margin-block: 0.75rem;
+  resize: vertical;
+}
+
+#dosya-sonuc .karar {
+  margin-top: 1.25rem;
+  font-size: 1.5rem;
+}
+
+.bulunanlar {
+  max-height: 32rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.bulunanlar li {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--cizgi);
+}
+
+.bulunanlar button {
+  max-width: 100%;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 1rem/1.5 var(--mono);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+.bulunanlar span {
+  color: var(--soluk);
+}
+
+.bulunanlar .kotu {
+  color: var(--bir);
 }
 
 .yaris {
