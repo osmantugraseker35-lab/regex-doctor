@@ -239,6 +239,12 @@ class Rules {
       if (third && next.t === 'repeat' && next.min === 0) {
         const middle: Node = next.max === 1 ? next.body : { ...next, min: 1 };
         swap(i + 1, 2, optional(seq(middle, items[i + 2]!)));
+        // X*Q?X+ yerine (?:X+(?:QX+)?|QX+)
+        if (item === loop.node && items[i + 2] === third.node && third.node.min === 1 && loop.node.min <= 1) {
+          const tail = seq(middle, third.node);
+          const whole = alt(seq({ ...loop.node, min: 1 }, optional(tail)), tail);
+          swap(i, 3, ...(loop.node.min ? [loop.node.body, whole] : [whole]));
+        }
       }
     });
     return out;

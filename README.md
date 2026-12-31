@@ -66,7 +66,7 @@ equal(parse('a|ab'), parse('ab|a'));  // { kind: 'different', text: 'ab' }
 
 **Bulma.** Geri izleyen motor bir metni okumanın bütün yollarını dener. Regex bir otomata çevrilir ve aynı metnin kaç ayrı yoldan okunabildiğine bakılır: bir durumdan kendisine aynı harflerle iki yol varsa sayı katlanarak, aynı harfleri okuyan döngüler art arda diziliyse metnin karesi ya da küpüyle büyür. Motor ilk eşleşmede durduğu için daha önce denenen yollar da durumun parçasıdır, böylece `/^(a+)+/` boş yere suçlanmaz. Bulunan metin adım sayan bir motorda çalıştırılır, süreyi büyüttüğü görülmeden hiçbir şey bildirilmez.
 
-**Düzeltme.** İki döngünün sınırını tek yere sabitleyen küçük değişiklikler denenir: `(?!\w)` ya da `(?<!\s)` eklemek, `.*?` yerine sıradaki harfi dışlamak, iç içe döngüyü açmak gibi.
+**Düzeltme.** Aynı metni iki yoldan okutmayan küçük değişiklikler denenir: `(?!\w)` ya da `(?<!\s)` eklemek, `.*?` yerine sıradaki harfi dışlamak, `\\.|[^"]` içinde ters bölüyü tek seçeneğe bırakmak, gereksiz seçeneği atmak, iç içe döngüyü açmak gibi. Bu adım yalnızca aday üretir, doğruluğuna kanıt karar verir.
 
 **Kanıt.** Eski ve yeni regex yan yana yürütülür. Her durum, iki motorun sıradaki yollarını öncelik sırasıyla ve hangi grubun nerede başladığıyla birlikte tutar. Ulaşılabilen durumların sayısı sonlu olduğundan hepsi gezilir. Biri bile farklı eşleşirse düzeltme atılır, elde ayrıldıkları metin kalır. Eşleşmenin yeri, grupları ve ardından gelen eşleşmeler karşılaştırılır, `replace` ve `split` de aynı sonucu verir.
 
@@ -76,7 +76,7 @@ equal(parse('a|ab'), parse('ab|a'));  // { kind: 'different', text: 'ab' }
 
 `node olcum/paketler.ts node_modules --recheck` aynı ölçümü verilen klasörde yapar.
 
-Her sınama, rastgele üretilmiş regexlerde gerçek motorla da yapılıyor: 6000 regex'te kendi motorunun eşleşmeleri, 20.000 çiftte eşit ya da farklı kararı, 159 yavaş regex'te düzeltilmişin eşleşmesi. Rastgele sayı CI'da her çalışmada değişiyor.
+Testler rastgele regex üretip sonuçları Node'un kendi motoruyla karşılaştırıyor: 6000 regex'te eşleşmeler, 20.000 çiftte "aynı" ya da "ayrı" kararı, bulunan yavaş regexlerde düzeltilmişin eşleşmesi. Üretilen regexler CI'da her çalışmada değişiyor.
 
 ## Sınırlar
 
