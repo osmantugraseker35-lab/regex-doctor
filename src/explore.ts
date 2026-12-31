@@ -230,7 +230,7 @@ export class Graph {
     this.prune = prune;
     this.add({ pc: 0, before: this.walker.edgeKind, certain: true, rivals: [] });
     for (let i = 0; i < this.configs.length; i++) {
-      if (this.configs.length > limit) throw new TooBig('durum sayısı sınırı aştı');
+      if (this.configs.length > limit) throw new TooBig('too-many-states');
       this.next.push(this.expand(this.configs[i]!));
     }
   }

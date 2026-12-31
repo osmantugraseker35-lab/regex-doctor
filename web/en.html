@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>kördüğüm: find regexes that hang, get a proven fix</title>
+    <meta name="description" content="Finds the string that hangs your JavaScript regex (ReDoS) and writes a fast one proven to match the same. Runs in your browser." />
+    <link rel="canonical" href="https://osmantugraseker35-lab.github.io/kordugum/en/" />
+    <link rel="alternate" hreflang="tr" href="https://osmantugraseker35-lab.github.io/kordugum/" />
+    <link rel="alternate" hreflang="en" href="https://osmantugraseker35-lab.github.io/kordugum/en/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="kördüğüm: find regexes that hang, get a proven fix" />
+    <meta property="og:description" content="Finds the string that hangs your JavaScript regex (ReDoS) and writes a fast one proven to match the same. Runs in your browser." />
+    <meta property="og:url" content="https://osmantugraseker35-lab.github.io/kordugum/en/" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/osmantugraseker35-lab/kordugum/main/docs/paylasim.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='5' stroke-linecap='round'><path d='M3 22C14 22 18 10 29 10' stroke='%23d8412f'/><path d='M3 10C14 10 18 22 29 22' stroke='%231f6fb5'/></svg>" />
+    <link rel="stylesheet" href="../sayfa.css" />
+  </head>
+  <body>
+    <header>
+      <h1>kördüğüm</h1>
+      <nav>
+        <a id="dil" href="../" lang="tr" hreflang="tr">Türkçe</a>
+        <a href="https://github.com/osmantugraseker35-lab/kordugum">Source code</a>
+      </nav>
+    </header>
+    <main>
+      <form id="giris">
+        <label for="regex">Regex</label>
+        <div class="alan">
+          <input id="regex" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" />
+        </div>
+        <p class="ornekler">
+          Try:
+          <button type="button" data-regex="/^(\w+\s?)*$/">word list</button>
+          <button type="button" data-regex="/^([a-z0-9]+[-._]?)*@/i">start of an email</button>
+          <button type="button" data-regex="/^\s+|\s+$/g">trimming spaces</button>
+          <button type="button" data-regex="/^(.*?),(.*?),(.*?),x$/">comma separated row</button>
+          <button type="button" data-regex="/&lt;!--(.*?)--&gt;/">no fix</button>
+          <button type="button" data-regex="/^\d{4}-\d{2}-\d{2}$/">safe</button>
+        </p>
+      </form>
+      <div id="sonuc" aria-live="polite"></div>
+
+      <section id="dosya">
+        <h2>Every regex in your file</h2>
+        <p>Open a JavaScript or TypeScript file, drop it here or paste the code. The file stays on your computer.</p>
+        <label for="kod" class="gizli">Code</label>
+        <textarea id="kod" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste code here"></textarea>
+        <button type="button" id="dosya-ac" class="kopyala">Open file</button>
+        <input type="file" id="dosyalar" accept=".js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx" multiple hidden />
+        <div id="dosya-sonuc" aria-live="polite"></div>
+      </section>
+
+      <section id="esit">
+        <h2>Are two regexes the same?</h2>
+        <p>This proves it instead of trying strings: either they match the same places with the same groups on every string, or you get the string where they part.</p>
+        <form>
+          <label>First <input id="sol" spellcheck="false" autocomplete="off" autocapitalize="off" value="/(a|ab)(c|bcd)?/" /></label>
+          <label>Second <input id="sag" spellcheck="false" autocomplete="off" autocapitalize="off" value="/(ab|a)(bcd|c)?/" /></label>
+        </form>
+        <div id="esit-sonuc" aria-live="polite"></div>
+      </section>
+
+      <section id="kur">
+        <h2>In your own code</h2>
+        <pre><code>npm install -D github:osmantugraseker35-lab/kordugum
+npx kordugum src         <span>lists what it finds</span>
+npx kordugum --fix src   <span>writes the proven fixes to your files</span></code></pre>
+        <p>There is an ESLint rule too, see the <a href="https://github.com/osmantugraseker35-lab/kordugum#english">README</a>.</p>
+      </section>
+    </main>
+    <script type="module" src="../sayfa.js"></script>
+  </body>
+</html>

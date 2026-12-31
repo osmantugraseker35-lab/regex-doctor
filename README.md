@@ -2,7 +2,7 @@
 
 JavaScript regex'lerinden hangisinin hangi metinle kilitlendiğini bulur. Yerine, her metinde aynı eşleştiğini kanıtladığı hızlı karşılığını yazar.
 
-*[English summary below](#english)*
+*[English below](#english)*
 
 **[Tarayıcıda dene](https://osmantugraseker35-lab.github.io/kordugum/)**
 
@@ -34,6 +34,7 @@ Dosya, klasör ya da tek bir `'/regex/'` verilebilir. Bulgu varsa çıkış kodu
 | `--uzunluk 5000` | Bir saniye sürmesi için bundan uzun metin gerekiyorsa bildirmez, varsayılanı 100000 |
 | `--hepsi` | Karar verilemeyenleri de yazar |
 | `--json` | Sonucu JSON olarak yazar |
+| `--dil en` | Yazıları İngilizce verir, verilmezse sistemin dili kullanılır |
 
 Bir regex'i atlamak için aynı satıra ya da üstüne `kordugum: yoksay` yaz.
 
@@ -102,16 +103,46 @@ Testler rastgele regex üretip sonuçları Node'un kendi motoruyla karşılaşt�
 
 ## English
 
-Finds JavaScript regexes that hang on a hostile string (ReDoS), shows the string, and writes a replacement that is proven to match exactly the same way. [Try it in the browser](https://osmantugraseker35-lab.github.io/kordugum/): paste a regex or open a source file.
+Finds JavaScript regexes that hang on a hostile string (ReDoS), shows the string, and writes a replacement that is proven to match exactly the same way.
+
+**[Try it in the browser](https://osmantugraseker35-lab.github.io/kordugum/en/)**: paste a regex, or open a source file.
 
 ```sh
-npx github:osmantugraseker35-lab/kordugum src            # report, exit code 1 on findings
-npx github:osmantugraseker35-lab/kordugum --duzelt src   # write the proven fixes
+npx github:osmantugraseker35-lab/kordugum src
 ```
 
-There is an ESLint rule too: `import kordugum from 'kordugum/eslint'` and add `kordugum.configs.onerilen`.
+```
+src/a.js:1:11  exponential  /^(\w+\s?)*$/
+  ~56 characters take one second: "aaa" + "a aa" × n + "!"
+  /^(\w+(?!\w)\s?)*$/  matches the same, linear
+1 regex, 1 exponential, 0 slow, 0 undecided
+```
 
-The regex becomes an automaton and is checked for strings that can be read along many paths. A candidate fix is kept only after both engines are walked side by side through every reachable state, including capture groups and match position. In 23,704 regexes collected from popular npm packages it found 76 exponential ones, and all 76 really did hang Node.
+It takes files, folders or a single `'/regex/'`. The exit code is 1 when something is found.
+
+| Option | |
+| --- | --- |
+| `--fix` | Writes the proven fixes to the files |
+| `--max-length 5000` | Leaves out regexes that need a longer string than this to hang for a second, 100000 by default |
+| `--all` | Lists the undecided ones too |
+| `--json` | Prints the result as JSON |
+| `--lang en` | Language of the output, the system language by default |
+
+To skip a regex, write `kordugum: ignore` on its line or the line above.
+
+ESLint, with `npm install -D github:osmantugraseker35-lab/kordugum`:
+
+```js
+import kordugum from 'kordugum/eslint';
+
+export default [kordugum.configs.recommended];
+```
+
+`eslint --fix` applies the fixes. To change the limit: `'kordugum/slow-regex': ['error', { maxLength: 5000 }]`
+
+**How it works.** The regex becomes an automaton and is checked for strings that can be read along many paths. A candidate fix is kept only after both engines are walked side by side through every state they can reach, including capture groups and match position. One differing state throws the candidate away.
+
+In 23,704 regexes collected from popular npm packages it found 76 exponential ones, and all 76 really did hang Node.
 
 ## Geliştirme
 

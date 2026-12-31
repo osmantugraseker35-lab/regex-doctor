@@ -1,6 +1,7 @@
 import type { ESLint, Rule } from 'eslint';
 import { build } from './attack.ts';
 import { type Report, inspect } from './index.ts';
+import { systemLang } from './messages.ts';
 
 const known = new Map<string, Report>();
 
@@ -17,23 +18,31 @@ function look(source: string, flags: string): Report | undefined {
   return known.get(key);
 }
 
+const turkish = systemLang() === 'tr';
+const messages = turkish
+  ? {
+      stuck: 'Bu regex üstel sürede çalışıyor, ~{{second}} karakter bir saniye kilitler. Örnek: {{example}}',
+      slow: 'Bu regex n^{{degree}} sürede çalışıyor, ~{{second}} karakter bir saniye kilitler. Örnek: {{example}}',
+    }
+  : {
+      stuck: 'This regex takes exponential time, ~{{second}} characters hang it for a second. Example: {{example}}',
+      slow: 'This regex takes n^{{degree}} time, ~{{second}} characters hang it for a second. Example: {{example}}',
+    };
+
 const rule: Rule.RuleModule = {
   meta: {
     type: 'problem',
     fixable: 'code',
-    docs: { description: 'Kötü niyetli bir metinle kilitlenen regexler' },
-    schema: [{ type: 'object', properties: { uzunluk: { type: 'integer', minimum: 1 } }, additionalProperties: false }],
-    defaultOptions: [{ uzunluk: 100_000 }],
-    messages: {
-      stuck: 'Bu regex üstel sürede çalışıyor, ~{{second}} karakter bir saniye kilitler. Örnek: {{example}}',
-      slow: 'Bu regex n^{{degree}} sürede çalışıyor, ~{{second}} karakter bir saniye kilitler. Örnek: {{example}}',
-    },
+    docs: { description: turkish ? 'Kötü niyetli bir metinle kilitlenen regexler' : 'Regexes that hang on a hostile string' },
+    schema: [{ type: 'object', properties: { maxLength: { type: 'integer', minimum: 1 }, uzunluk: { type: 'integer', minimum: 1 } }, additionalProperties: false }],
+    messages,
   },
   create(context) {
-    const { uzunluk } = context.options[0] as { uzunluk: number };
+    const { maxLength, uzunluk = 100_000 } = (context.options[0] ?? {}) as { maxLength?: number; uzunluk?: number };
+    const longest = maxLength ?? uzunluk;
     const report = (node: Parameters<NonNullable<Rule.RuleListener['Literal']>>[0] | Parameters<NonNullable<Rule.RuleListener['NewExpression']>>[0], source: string, flags: string) => {
       const found = look(source, flags);
-      if (!found || (found.kind !== 'slow' && found.kind !== 'stuck') || found.growth.second > uzunluk) return;
+      if (!found || (found.kind !== 'slow' && found.kind !== 'stuck') || found.growth.second > longest) return;
       const { fix, growth } = found;
       context.report({
         node,
@@ -62,10 +71,13 @@ const rule: Rule.RuleModule = {
 
 const plugin = {
   meta: { name: 'kordugum', version: '1.0.0' },
-  rules: { 'yavas-regex': rule },
+  rules: { 'slow-regex': rule, 'yavas-regex': rule },
 } satisfies ESLint.Plugin;
 
 export default {
   ...plugin,
-  configs: { onerilen: { plugins: { kordugum: plugin }, rules: { 'kordugum/yavas-regex': 'error' as const } } },
+  configs: {
+    recommended: { plugins: { kordugum: plugin }, rules: { 'kordugum/slow-regex': 'error' as const } },
+    onerilen: { plugins: { kordugum: plugin }, rules: { 'kordugum/yavas-regex': 'error' as const } },
+  },
 };

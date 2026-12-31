@@ -1,3 +1,4 @@
+import { type Reason, explain, systemLang } from './messages.ts';
 import { type Node, type Pattern, children, groupsIn, nullable, withChildren } from './parse.ts';
 import { type CharSet, LINE, fold, has, ranges } from './set.ts';
 
@@ -33,7 +34,14 @@ export interface Program {
   laps: Set<number>;
 }
 
-export class TooBig extends Error {}
+export class TooBig extends Error {
+  readonly reason: Reason;
+
+  constructor(reason: Reason) {
+    super(explain(reason, systemLang()));
+    this.reason = reason;
+  }
+}
 
 /** Hiçbir kümenin ayırmadığı karakterler tek harf sayılır. */
 export interface Alphabet {
@@ -146,7 +154,7 @@ export function compile(pattern: Pattern, body: Node, { limit = 20_000, loose }:
   };
   if (loose !== undefined) collect(body);
   const emit = <T extends Op>(op: T): T => {
-    if (ops.length >= limit) throw new TooBig('regex açılınca çok büyüyor');
+    if (ops.length >= limit) throw new TooBig('too-large');
     ops.push(op);
     return op;
   };
@@ -291,6 +299,6 @@ export function compile(pattern: Pattern, body: Node, { limit = 20_000, loose }:
     }),
   );
   const alphabet = alphabetOf([...sets], pattern.max);
-  if (alphabet.size > 400) throw new TooBig('regex çok fazla karakter kümesi ayırıyor');
+  if (alphabet.size > 400) throw new TooBig('too-many-sets');
   return { ops, groups: pattern.groups, loops, unicode: pattern.unicode, max: pattern.max, alphabet, laps };
 }

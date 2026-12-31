@@ -1,3 +1,4 @@
+import { type Reason, explain, systemLang } from './messages.ts';
 import { type CharSet, DIGIT, EMPTY, LINE, SPACE, WORD, fold, intersect, invert, minus, property, ranges, union } from './set.ts';
 
 /** Kaynaktaki yeri. Düzeltmede üretilen düğümlerin yeri yoktur. */
@@ -30,7 +31,14 @@ export interface Pattern {
   max: number;
 }
 
-export class Unsupported extends Error {}
+export class Unsupported extends Error {
+  readonly reason: Reason;
+
+  constructor(reason: Reason) {
+    super(explain(reason, systemLang()));
+    this.reason = reason;
+  }
+}
 
 interface Mode {
   i: boolean;
@@ -242,7 +250,7 @@ class Reader {
         const set = property(name);
         return c === 'p' ? set : all(set);
       } catch {
-        throw new Unsupported(`\\${c}{${name}} birden çok karakterlik diziler tutuyor`);
+        throw new Unsupported('string-sets');
       }
     }
     this.at++;
@@ -333,7 +341,7 @@ class Reader {
         const end = this.text.indexOf('}', this.at);
         const words = this.text.slice(this.at, end).split('|');
         this.at = end + 1;
-        if (words.some((word) => [...word].length !== 1)) throw new Unsupported('\\q{} içinde birden çok karakterlik dizi var');
+        if (words.some((word) => [...word].length !== 1)) throw new Unsupported('string-sets');
         return this.folded(union(...words.map((word) => ranges(word.codePointAt(0)!, word.codePointAt(0)!))));
       }
       if (this.eat('\\')) return this.escape(true);

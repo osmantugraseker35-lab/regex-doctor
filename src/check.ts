@@ -1,6 +1,7 @@
 import { Ambiguities, type Ambiguity, type Pump } from './ambiguity.ts';
 import { type Attack, type Growth, attackFor, guess } from './attack.ts';
 import { Graph } from './explore.ts';
+import type { Reason } from './messages.ts';
 import { type Pattern, Unsupported, parse } from './parse.ts';
 import { TooBig, compile } from './program.ts';
 
@@ -29,7 +30,7 @@ export type Verdict =
   | { kind: 'safe' }
   | ({ kind: 'slow' | 'stuck' } & Danger)
   /** Belirsizlik var ama yavaşlatan metin bulunamadı ya da analiz bitmedi. */
-  | { kind: 'unknown'; reason: string };
+  | { kind: 'unknown'; reason: Reason };
 
 interface Attempt {
   graph: Graph;
@@ -116,7 +117,7 @@ function readingsOf({ configs, walker }: Graph, { word, readings }: Pump): NonNu
 }
 
 export function judge(pattern: Pattern): Verdict {
-  let reason = '';
+  let reason: Reason = 'no-attack';
   let doubt = false;
   // Önce tam, sığmazsa giderek gevşetilmiş analiz. Gevşeği de temiz çıkıyorsa regex temizdir.
   for (const [loose, prune, limit] of PLANS) {
@@ -125,13 +126,13 @@ export function judge(pattern: Pattern): Verdict {
       result = attempt(pattern, loose, prune, limit);
     } catch (error) {
       if (!(error instanceof TooBig)) throw error;
-      reason = error.message;
+      reason = error.reason;
       continue;
     }
     const { graph, found } = result;
     if (found.length === 0) {
       if (!graph.walker.program.ops.some((op) => op.op === 'look' && op.behind && op.endless)) return { kind: 'safe' };
-      reason = 'döngülü geriye bakış çözümlenmiyor';
+      reason = 'looping-lookbehind';
       break;
     }
     doubt = true;
@@ -147,14 +148,14 @@ export function judge(pattern: Pattern): Verdict {
   }
   const tried = guess(pattern);
   if (tried) return { kind: tried.growth.exponential ? 'stuck' : 'slow', ...tried };
-  return { kind: 'unknown', reason: doubt ? 'belirsizlik var, yavaşlatan bir metin bulunamadı' : reason };
+  return { kind: 'unknown', reason: doubt ? 'no-attack' : reason };
 }
 
 export function check(source: string, flags = ''): Verdict {
   try {
     return judge(parse(source, flags));
   } catch (error) {
-    if (error instanceof Unsupported || error instanceof TooBig) return { kind: 'unknown', reason: error.message };
+    if (error instanceof Unsupported || error instanceof TooBig) return { kind: 'unknown', reason: error.reason };
     throw error;
   }
 }

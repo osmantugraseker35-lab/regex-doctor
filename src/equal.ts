@@ -1,3 +1,4 @@
+import type { Reason } from './messages.ts';
 import { type Node, type Pattern, children, groupsIn } from './parse.ts';
 import { print } from './print.ts';
 import { type Alphabet, type Op, type Program, TooBig, alphabetOf, compile } from './program.ts';
@@ -20,7 +21,7 @@ import { type CharSet, LINE } from './set.ts';
 export type Equality =
   | { kind: 'equal'; states: number }
   | { kind: 'different'; text: string }
-  | { kind: 'unknown'; reason: string };
+  | { kind: 'unknown'; reason: Reason };
 
 /** Yol: beklediği komut ve yazmaçları. Yazmaç 0 ise yazılmamış. */
 interface Thread {
@@ -125,7 +126,7 @@ class Machine {
             pc = op.next;
             break;
           default:
-            throw new TooBig('geri başvuru için kanıt yapılamıyor');
+            throw new TooBig('proof-backreference');
         }
       }
     };
@@ -172,11 +173,11 @@ function normalize(sides: [Side, Side]): { sides: [Side, Side]; key: string; cou
 }
 
 export function equal(a: Pattern, b: Pattern, limit = 20_000): Equality {
-  if (a.groups !== b.groups) return { kind: 'unknown', reason: 'grup sayıları farklı' };
+  if (a.groups !== b.groups) return { kind: 'unknown', reason: 'group-count' };
   try {
     return explore(a, b, limit);
   } catch (error) {
-    if (error instanceof TooBig) return { kind: 'unknown', reason: error.message };
+    if (error instanceof TooBig) return { kind: 'unknown', reason: error.reason };
     throw error;
   }
 }
@@ -195,13 +196,13 @@ function explore(a: Pattern, b: Pattern, limit: number): Equality {
       programs.flatMap(({ ops }) =>
         ops.flatMap((op) => {
           if (op.op !== 'look') return [];
-          if (groupsIn(op.body).length || refers(op.body)) throw new TooBig('bakınma içinde grup varken kanıt yapılamıyor');
+          if (groupsIn(op.body).length || refers(op.body)) throw new TooBig('proof-group-in-lookaround');
           return [lookKey(op)];
         }),
       ),
     ),
   ];
-  if (looks.length > 4) throw new TooBig('kanıt için çok fazla bakınma var');
+  if (looks.length > 4) throw new TooBig('proof-many-lookarounds');
   const left = new Machine(programs[0], alphabet, looks);
   const right = new Machine(programs[1], alphabet, looks);
 
@@ -230,7 +231,7 @@ function explore(a: Pattern, b: Pattern, limit: number): Equality {
   ];
   const differ = (sides: [Side, Side]) => `${sides[0].best}` !== `${sides[1].best}`;
   const witness = (last: number): Equality => {
-    if (looks.length) return { kind: 'unknown', reason: 'uzun bakınma yüzünden fark kesinleştirilemiyor' };
+    if (looks.length) return { kind: 'unknown', reason: 'proof-long-lookaround' };
     const letters: number[] = [];
     for (let at = last; states[at]!.from >= 0; at = states[at]!.from) letters.push(states[at]!.before);
     return { kind: 'different', text: String.fromCodePoint(...letters.reverse().map((letter) => alphabet.sample(letter))) };
@@ -238,7 +239,7 @@ function explore(a: Pattern, b: Pattern, limit: number): Equality {
   add(fresh(), EDGE, -1, []);
 
   for (let i = 0; i < states.length; i++) {
-    if (states.length > limit) throw new TooBig('kanıt için gezilecek durum çok fazla');
+    if (states.length > limit) throw new TooBig('proof-many-states');
     const { sides, count, before, banned } = states[i]!;
     for (let truth = 0; truth < 2 ** looks.length; truth++) {
       // Metin burada bitebilir.

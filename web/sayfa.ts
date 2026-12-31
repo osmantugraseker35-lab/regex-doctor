@@ -3,6 +3,8 @@ import { type Attack, build } from '../src/attack.ts';
 import type { Answer, Ask } from './isci.ts';
 import { type Spot, scan } from './tara.ts';
 import type { Lap, RaceJob } from './yaris.ts';
+import { explain } from '../src/messages.ts';
+import { lang, t } from './metin.ts';
 
 type Child = Node | string;
 
@@ -21,7 +23,6 @@ function svg(tag: string, props: Record<string, string | number>, ...children: C
 }
 
 const $ = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
-const number = new Intl.NumberFormat('tr');
 
 function read(text: string): { source: string; flags: string } | undefined {
   const parts = /^\/(.+)\/([a-z]*)$/s.exec(text.trim());
@@ -32,7 +33,7 @@ function read(text: string): { source: string; flags: string } | undefined {
 /** Görünmeyen karakterler de seçilsin. */
 const visible = (text: string) => text.replaceAll(' ', '␣').replaceAll('\n', '↵').replaceAll('\t', '⇥');
 
-const power = (degree: number) => ['', '', 'karesiyle', 'küpüyle'][Math.round(degree)] ?? `${Math.round(degree)}. kuvvetiyle`;
+const sentence = (text: string) => `${text[0]!.toLocaleUpperCase(lang)}${text.slice(1)}.`;
 
 function textOfLength(attack: Attack, length: number): string {
   const [one, two] = [build(attack, 1).length, build(attack, 2).length];
@@ -62,14 +63,14 @@ function cords(source: string, readings: NonNullable<Danger['readings']>): HTMLE
   const high = letterY + (sameWay ? 62 : 34);
   const before = shown.flat().some((place) => !place);
   const left = before ? 92 : 8;
-  const width = Math.max(left + source.length * wide + 8, sameWay ? 330 : 260);
+  const width = Math.max(left + source.length * wide + 8, sameWay ? 350 : 260);
   const spacing = Math.min(90, (width - 60) / letters.length);
   const middle = Math.min(left + (source.length * wide) / 2, width / 2);
   const letterX = (i: number) => Math.max(40, middle - ((letters.length - 1) * spacing) / 2) + i * spacing;
   const placeX = (place: { from: number; to: number } | undefined, side: number) =>
     place ? left + ((place.from + place.to) / 2) * wide + side : 40 + side;
 
-  const drawing = svg('svg', { viewBox: `0 0 ${width} ${high}`, width, height: high, role: 'img', 'aria-label': `${readings.word} metninin iki ayrı okunuşu` });
+  const drawing = svg('svg', { viewBox: `0 0 ${width} ${high}`, width, height: high, role: 'img', 'aria-label': t.readings(readings.word) });
   const names = ['bir', 'iki'];
   const used = shown.map((reading) => new Map(reading.map((place) => [`${place?.from}`, place])));
   used.forEach((places, side) => {
@@ -78,7 +79,7 @@ function cords(source: string, readings: NonNullable<Danger['readings']>): HTMLE
       drawing.append(svg('line', { x1: from + 1, x2: to - 1, y1: 34 + side * 5, y2: 34 + side * 5, class: `alt ${names[side]}` }));
     }
   });
-  if (before) drawing.append(svg('text', { x: 41, y: 24, class: 'basla' }, 'başlamadı'));
+  if (before) drawing.append(svg('text', { x: 41, y: 24, class: 'basla' }, t.notStarted));
   const text = svg('text', { x: left, y: 25, class: 'kaynak', textLength: source.length * wide, 'xml:space': 'preserve' });
   text.textContent = source;
   drawing.append(text);
@@ -108,7 +109,7 @@ function cords(source: string, readings: NonNullable<Danger['readings']>): HTMLE
         const last = mine.lastIndexOf(round);
         drawing.append(svg('line', { x1: letterX(i) - 12, x2: letterX(last) + 12, y1: y, y2: y, class: `tur ${names[side]}` }));
       });
-      drawing.append(svg('text', { x: letterX(letters.length - 1) + 22, y: y + 5, class: `tur-yazi ${names[side]}` }, `${new Set(mine).size} tur`));
+      drawing.append(svg('text', { x: letterX(letters.length - 1) + 22, y: y + 5, class: `tur-yazi ${names[side]}` }, t.rounds(new Set(mine).size)));
     });
   }
   return el('div', { class: 'dugum', tabindex: '0' }, drawing);
@@ -150,8 +151,8 @@ let racer: Worker | undefined;
 function race(job: RaceJob): HTMLElement {
   racer?.terminate();
   const high = 220;
-  const drawing = svg('svg', { role: 'img', 'aria-label': 'Metin boyuna göre süre' });
-  const caption = el('p', { class: 'olcum' }, 'Ölçülüyor…');
+  const drawing = svg('svg', { role: 'img', 'aria-label': t.chart });
+  const caption = el('p', { class: 'olcum' }, t.measuring);
   const laps: Exclude<Lap, 'bitti'>[] = [];
 
   const draw = (done: boolean) => {
@@ -166,25 +167,25 @@ function race(job: RaceJob): HTMLElement {
     drawing.replaceChildren(
       svg('line', { x1: 12, x2: width - 18, y1: high - 26, y2: high - 26, class: 'eksen' }),
       svg('text', { x: 12, y: high - 8, class: 'eksen-yazi' }, '0'),
-      svg('text', { x: width - 18, y: high - 8, class: 'eksen-yazi son' }, `${number.format(last.length)} karakter`),
+      svg('text', { x: width - 18, y: high - 8, class: 'eksen-yazi son' }, t.characters(last.length)),
       ...(job.fixed === undefined ? [] : [svg('polyline', { points: line((lap) => lap.after!), class: 'cizgi yeni' })]),
       svg('polyline', { points: line((lap) => lap.before), class: 'cizgi eski' }),
-      svg('text', { x: x(last.length) - 12, y: 16, class: 'eksen-yazi son' }, `${number.format(Math.round(last.before))} ms`),
-      ...(job.fixed === undefined ? [] : [svg('text', { x: 12, y: high - 36, class: 'eksen-yazi yeni' }, 'çözülmüş hâli')]),
+      svg('text', { x: x(last.length) - 12, y: 16, class: 'eksen-yazi son' }, `${t.number(Math.round(last.before))} ms`),
+      ...(job.fixed === undefined ? [] : [svg('text', { x: 12, y: high - 36, class: 'eksen-yazi yeni' }, t.repaired)]),
     );
     observer.observe(drawing);
     if (!done) return;
     if (last.before < 50) {
-      caption.textContent = `Bu tarayıcının motoru bu regex’i kendisi hızlandırıyor, ${number.format(last.length)} karakter ${number.format(Number(last.before.toFixed(1)))} ms sürdü. Node ve başka tarayıcılar aynısını yapmayabilir.`;
+      caption.textContent = t.engineFast(last.length, Number(last.before.toFixed(1)));
       return;
     }
-    const after = last.after === undefined ? '' : ` Düzeltilmişi ${number.format(Math.max(0.01, Number(last.after.toFixed(2))))} ms.`;
-    caption.textContent = `Bu tarayıcıda ${number.format(last.length)} karakter ${number.format(Math.round(last.before))} ms sürdü.${after}`;
+    const after = last.after === undefined ? undefined : Math.max(0.01, Number(last.after.toFixed(2)));
+    caption.textContent = t.measured(last.length, Math.round(last.before), after);
   };
 
   let done = false;
   const observer = new ResizeObserver(() => draw(done));
-  racer = new Worker('yaris.js', { type: 'module' });
+  racer = new Worker(new URL('yaris.js', import.meta.url), { type: 'module' });
   racer.onmessage = ({ data }: MessageEvent<Lap>) => {
     if (data === 'bitti') done = true;
     else laps.push(data);
@@ -194,11 +195,11 @@ function race(job: RaceJob): HTMLElement {
   return el('figure', { class: 'yaris' }, drawing, caption);
 }
 
-function copyButton(text: string, label = 'Kopyala'): HTMLButtonElement {
+function copyButton(text: string, label = t.copy): HTMLButtonElement {
   const button = el('button', { type: 'button', class: 'kopyala' }, label);
   button.onclick = async () => {
     await navigator.clipboard.writeText(text);
-    button.textContent = 'Kopyalandı';
+    button.textContent = t.copied;
     setTimeout(() => (button.textContent = label), 1500);
   };
   return button;
@@ -207,65 +208,65 @@ function copyButton(text: string, label = 'Kopyala'): HTMLButtonElement {
 function show({ source, flags }: { source: string; flags: string }, report: Report): Child[] {
   racer?.terminate();
   if (report.kind === 'safe') {
-    return [el('p', { class: 'karar iyi' }, 'Düğüm yok.'), el('p', {}, 'Hangi metin gelirse gelsin süre metnin boyuyla orantılı. Bu bir deneme sonucu değil, otomat üzerinde kanıt.')];
+    return [el('p', { class: 'karar iyi' }, t.safe), el('p', {}, t.safeWhy)];
   }
   if (report.kind === 'unknown') {
-    return [el('p', { class: 'karar' }, 'Karar verilemedi.'), el('p', {}, `${report.reason[0]!.toLocaleUpperCase('tr')}${report.reason.slice(1)}.`)];
+    return [el('p', { class: 'karar' }, t.undecided), el('p', {}, sentence(explain(report.reason, lang)))];
   }
   const { growth, attack, readings, fix } = report;
   const stuck = report.kind === 'stuck';
   const out: Child[] = [
-    el('p', { class: 'karar kotu' }, `${number.format(growth.second)} karakter bir saniye kilitler.`),
-    el('p', {}, stuck ? 'Metne eklenen her tekrar süreyi katlıyor.' : `Süre metnin boyunun ${power(growth.degree)} büyüyor.`),
-    el('p', { class: 'saldiri' }, 'Kilitleyen metin: ', attackText(attack), ' ', copyButton(textOfLength(attack, growth.second), 'Metni kopyala')),
+    el('p', { class: 'karar kotu' }, t.hangs(growth.second)),
+    el('p', {}, stuck ? t.doubles : t.grows(growth.degree)),
+    el('p', { class: 'saldiri' }, t.attack, attackText(attack), ' ', copyButton(textOfLength(attack, growth.second), t.copyText)),
   ];
   if (readings) {
     const starts = readings.places.flat().some((place) => !place);
     const turns = readings.places[0].every((place, i) => place?.from === readings.places[1][i]?.from);
     const why = stuck
       ? turns
-        ? 'Aynı harfler döngünün farklı sayıda turuna bölünebiliyor. Eşleşme tutmayınca motor bütün bölüşümleri tek tek dener.'
-        : 'Aynı harfleri regex’in iki ayrı parçası okuyabiliyor. Eşleşme tutmayınca motor bütün birleşimleri tek tek dener.'
+        ? t.whyRounds
+        : t.whyParts
       : starts
-        ? 'Arama her harften yeniden başlıyor ve aynı diziyi her seferinde baştan okuyor.'
-        : 'Aynı harfleri iki ayrı döngü okuyabiliyor. Motor aradaki sınırı her yere koyup dener.';
-    out.push(el('section', {}, el('h2', {}, 'Düğüm nerede'), el('p', {}, why), cords(source, readings)));
+        ? t.whyStarts
+        : t.whyLoops;
+    out.push(el('section', {}, el('h2', {}, t.where), el('p', {}, why), cords(source, readings)));
   }
   if (fix) {
     const text = `/${fix.source}/${flags}`;
-    const speed = fix.degree === 1 ? 'Süresi metnin boyuyla orantılı.' : `Süresi artık metnin boyunun ${power(fix.degree)} büyüyor, doğrusalı bulunamadı.`;
+    const speed = fix.degree === 1 ? t.fixedLinear : t.fixedGrows(fix.degree);
     out.push(
-      el('section', {}, el('h2', {}, 'Çözülmüş hâli'), el('div', { class: 'cozum' }, marked(source, fix.source), copyButton(text)),
-        el('p', {}, `${speed} İki regex yan yana yürütüldü, ulaşılabilen ${number.format(fix.states)} ortak durumun hepsinde aynı yeri aynı gruplarla yakaladı.`)),
+      el('section', {}, el('h2', {}, t.fixed), el('div', { class: 'cozum' }, marked(source, fix.source), copyButton(text)),
+        el('p', {}, `${speed} ${t.proof(fix.states)}`)),
     );
   } else {
-    out.push(el('section', {}, el('h2', {}, 'Çözülmüş hâli yok'), el('p', {}, 'Aynı eşleşen hızlı bir karşılığı kanıtlanamadı. Metnin boyunu regex’ten önce sınırla.')));
+    out.push(el('section', {}, el('h2', {}, t.noFix), el('p', {}, t.noFixWhy)));
   }
-  out.push(el('section', {}, el('h2', {}, 'Gerçek süre'), race({ source, fixed: fix?.source, flags, attack, exponential: stuck, second: growth.second })));
+  out.push(el('section', {}, el('h2', {}, t.realTime), race({ source, fixed: fix?.source, flags, attack, exponential: stuck, second: growth.second })));
   return out;
 }
 
 function matches(regex: { source: string; flags: string }, text: string): HTMLElement {
   const flags = regex.flags.includes('g') ? regex.flags : `${regex.flags}g`;
   const found = [...text.matchAll(new RegExp(regex.source, flags))];
-  if (!found.length) return el('span', {}, 'eşleşmez');
+  if (!found.length) return el('span', {}, t.noMatch);
   const list = el('span');
   found.forEach((match, i) => {
     if (i) list.append(', ');
-    list.append(el('code', {}, visible(match[0]) || 'boş'));
-    if (match.length > 1) list.append(' (gruplar: ', ...match.slice(1).flatMap((group, k) => [k ? ', ' : '', el('code', {}, group === undefined ? 'yok' : visible(group) || 'boş')]), ')');
+    list.append(el('code', {}, visible(match[0]) || t.empty));
+    if (match.length > 1) list.append(` (${t.groups}: `, ...match.slice(1).flatMap((group, k) => [k ? ', ' : '', el('code', {}, group === undefined ? t.none : visible(group) || t.empty)]), ')');
   });
   return list;
 }
 
 function showEqual(left: { source: string; flags: string }, right: { source: string; flags: string }, result: Equality): Child[] {
-  if (result.kind === 'equal') return [el('p', { class: 'karar iyi' }, 'Aynı.'), el('p', {}, `Ulaşılabilen ${number.format(result.states)} ortak durumun hepsinde aynı.`)];
-  if (result.kind === 'unknown') return [el('p', { class: 'karar' }, 'Karar verilemedi.'), el('p', {}, `${result.reason[0]!.toLocaleUpperCase('tr')}${result.reason.slice(1)}.`)];
+  if (result.kind === 'equal') return [el('p', { class: 'karar iyi' }, t.same), el('p', {}, t.sameWhy(result.states))];
+  if (result.kind === 'unknown') return [el('p', { class: 'karar' }, t.undecided), el('p', {}, sentence(explain(result.reason, lang)))];
   return [
-    el('p', { class: 'karar kotu' }, 'Ayrı.'),
-    el('p', {}, 'Ayrıldıkları metin: ', el('code', { class: 'metin' }, visible(result.text) || 'boş metin')),
-    el('p', {}, 'İlki: ', matches(left, result.text)),
-    el('p', {}, 'İkincisi: ', matches(right, result.text)),
+    el('p', { class: 'karar kotu' }, t.different),
+    el('p', {}, t.splitsAt, el('code', { class: 'metin' }, visible(result.text) || t.emptyText)),
+    el('p', {}, t.first, matches(left, result.text)),
+    el('p', {}, t.second, matches(right, result.text)),
   ];
 }
 
@@ -281,7 +282,7 @@ class Asker {
       this.worker.terminate();
       this.worker = undefined;
     }
-    const worker = (this.worker ??= new Worker('isci.js', { type: 'module' }));
+    const worker = (this.worker ??= new Worker(new URL('isci.js', import.meta.url), { type: 'module' }));
     const id = ++this.last;
     const finish = (answer: Answer) => {
       clearTimeout(this.timer);
@@ -292,7 +293,7 @@ class Asker {
     this.timer = window.setTimeout(() => {
       worker.terminate();
       this.worker = undefined;
-      finish({ id, error: 'On saniyede bitmedi, vazgeçildi.' });
+      finish({ id, error: t.gaveUp });
     }, 10_000);
     worker.postMessage({ ...question, id } as Ask);
   }
@@ -361,9 +362,9 @@ const inspectSpot = ({ source, flags }: Spot) => new Promise<Report | string>((r
 
 function verdict(report: Report | string): [string, string] {
   if (typeof report === 'string') return ['', report];
-  if (report.kind === 'safe') return ['iyi', 'Düğüm yok'];
-  if (report.kind === 'unknown') return ['', 'Karar verilemedi'];
-  return ['kotu', `${number.format(report.growth.second)} karakter bir saniye kilitler${report.fix ? ', çözümü var' : ''}`];
+  if (report.kind === 'safe') return ['iyi', t.rowSafe];
+  if (report.kind === 'unknown') return ['', t.rowUndecided];
+  return ['kotu', t.rowHangs(report.growth.second, Boolean(report.fix))];
 }
 
 function saveFile(name: string, text: string): void {
@@ -377,7 +378,7 @@ async function scanFiles(sources: { name: string; text: string }[]): Promise<voi
   const mine = ++scanning;
   const place = $('#dosya-sonuc');
   const all = sources.flatMap(({ name, text }) => scan(text).map((spot) => ({ ...spot, name, text })));
-  if (all.length === 0) return place.replaceChildren(...(sources.some(({ text }) => text.trim()) ? [el('p', {}, 'Bu kodda regex yok.')] : []));
+  if (all.length === 0) return place.replaceChildren(...(sources.some(({ text }) => text.trim()) ? [el('p', {}, t.noRegex)] : []));
   const status = el('p', { class: 'karar' });
   const list = el('ul', { class: 'bulunanlar' });
   const actions = el('p');
@@ -386,7 +387,7 @@ async function scanFiles(sources: { name: string; text: string }[]): Promise<voi
   const fixes = new Map<string, { start: number; end: number; text: string }[]>();
   let bad = 0;
   for (const [i, spot] of all.entries()) {
-    status.textContent = `${number.format(i + 1)} / ${number.format(all.length)} regexe bakılıyor`;
+    status.textContent = t.looking(i + 1, all.length);
     const text = `/${spot.source}/${spot.flags}`;
     const report = known.get(text) ?? (await inspectSpot(spot));
     if (mine !== scanning) return;
@@ -405,20 +406,20 @@ async function scanFiles(sources: { name: string; text: string }[]): Promise<voi
       input.focus();
     };
     const line = spot.text.slice(0, spot.start).split('\n').length;
-    const item = el('li', {}, show, el('span', { class: kind }, words), el('span', {}, `${spot.name}${spot.name ? ', ' : ''}${number.format(line)}. satır`));
+    const item = el('li', {}, show, el('span', { class: kind }, words), el('span', {}, `${spot.name}${spot.name ? ', ' : ''}${t.line(line)}`));
     // Kilitlenenler üstte durur.
     if (kind === 'kotu') list.insertBefore(item, list.children[bad - 1] ?? null);
     else list.append(item);
   }
   status.className = `karar ${bad ? 'kotu' : 'iyi'}`;
-  status.textContent = bad ? `${number.format(all.length)} regexten ${number.format(bad)} tanesi kilitlenebilir.` : `${number.format(all.length)} regex var, kilitlenen yok.`;
+  status.textContent = bad ? t.someHang(all.length, bad) : t.noneHang(all.length);
   for (const [name, changes] of fixes) {
-    const label = `${name ? `${name}: ` : ''}çözülmüş hâlini indir (${number.format(changes.length)} regex)`;
+    const label = `${name ? `${name}: ` : ''}${t.download(changes.length)}`;
     const button = el('button', { type: 'button', class: 'kopyala' }, label);
     button.onclick = () => {
       let text = sources.find((each) => each.name === name)!.text;
       for (const change of changes.toReversed()) text = text.slice(0, change.start) + change.text + text.slice(change.end);
-      saveFile(name || 'kod.js', text);
+      saveFile(name || t.fileName, text);
     };
     actions.append(button, ' ');
   }
@@ -465,5 +466,7 @@ addEventListener('hashchange', () => {
     run();
   }
 });
+const other = $<HTMLAnchorElement>('#dil');
+other.addEventListener('click', () => (other.hash = location.hash));
 run();
 runEqual();

@@ -46,10 +46,24 @@ test('komut satırı bildirir, düzeltir ve çıkış kodu verir', () => {
   assert.equal(run('--olmayan').status, 2);
 });
 
+test('iki dilde yazar, İngilizce seçenekler de geçer', () => {
+  const file = join(folder, 'b.js');
+  writeFileSync(file, 'const x = /^(\\w+\\s?)*$/;\n// kordugum: ignore\nconst w = /(a+)+$/;\n');
+  const english = run('--lang', 'en', file);
+  assert.match(english.stdout, /exponential .*\n  ~\d+ characters take one second: .*\n .* matches the same, linear\n$/);
+  assert.equal(english.stderr, '1 regex, 1 exponential, 0 slow, 0 undecided\n');
+  assert.match(run('--dil', 'tr', file).stdout, /üstel .*\n  ~\d+ karakter bir saniye sürer/);
+  assert.match(run('--lang', 'en', '/\\p{RGI_Emoji}+/v').stdout, /undecided .*\n .*holds strings longer/);
+  assert.equal(run('--lang', 'de', file).status, 2);
+  assert.match(run('--lang', 'en', '--help').stdout, /--max-length/);
+  assert.equal(run('--fix', '--lang', 'en', file).stderr, '1 regex, 1 exponential, 0 slow, 0 undecided, 1 fixed\n');
+});
+
 RuleTester.describe = describe as typeof RuleTester.describe;
 RuleTester.it = it as typeof RuleTester.it;
+assert.equal(plugin.configs.recommended.rules['kordugum/slow-regex'], 'error');
 new RuleTester().run('yavas-regex', plugin.rules['yavas-regex'], {
-  valid: ['/^a+$/', 'a / b / c', { code: '/\\s+$/', options: [{ uzunluk: 1000 }] }, 'new RegExp(x)'],
+  valid: ['/^a+$/', 'a / b / c', { code: '/\\s+$/', options: [{ uzunluk: 1000 }] }, { code: '/\\s+$/', options: [{ maxLength: 1000 }] }, 'new RegExp(x)'],
   invalid: [
     { code: 'x = /^(a+)+$/i', output: 'x = /^(a+)$/i', errors: [{ messageId: 'stuck' }] },
     { code: "new RegExp('a+b')", output: null, errors: [{ messageId: 'slow' }] },

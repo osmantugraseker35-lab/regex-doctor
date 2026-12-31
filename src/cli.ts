@@ -5,16 +5,54 @@ import { parseArgs, styleText } from 'node:util';
 import type { Attack } from './attack.ts';
 import { type Found, extract } from './extract.ts';
 import { type Report, inspect } from './index.ts';
+import { type Lang, explain, systemLang } from './messages.ts';
 
-const HELP = `kordugum [seçenekler] [dosya, klasör ya da /regex/ ...]
+const tr = {
+  help: `kordugum [seçenekler] [dosya, klasör ya da /regex/ ...]
 
   --duzelt        kanıtlı düzeltmeleri dosyaya yazar
   --uzunluk <n>   bir saniyelik kilitlenme bundan uzun metin istiyorsa bildirme (100000)
   --hepsi         karar verilemeyenleri de yaz
   --json          sonucu JSON olarak yaz
+  --dil <tr|en>   yazıların dili, verilmezse sistemin dili
 
 Bir satırı atlamak için o satıra ya da üstüne "kordugum: yoksay" yaz.
-Bulgu varsa çıkış kodu 1, kullanım hatasında 2.`;
+Bulgu varsa çıkış kodu 1, kullanım hatasında 2.`,
+  linear: 'doğrusal',
+  unknown: 'belirsiz',
+  exponential: 'üstel',
+  second: (n: number, recipe: string) => `~${n} karakter bir saniye sürer: ${recipe}`,
+  same: (speed: string) => `aynı eşleşir, ${speed}`,
+  badLength: '--uzunluk pozitif bir sayı olmalı',
+  missing: (path: string) => `${path}: böyle bir dosya yok, regex ise /.../ biçiminde yaz`,
+  total: (regex: number, stuck: number, slow: number, unknown: number) => `${regex} regex, ${stuck} üstel, ${slow} yavaş, ${unknown} belirsiz`,
+  fixed: (n: number) => `${n} düzeltildi`,
+};
+
+const en: typeof tr = {
+  help: `kordugum [options] [file, folder or /regex/ ...]
+
+  --fix             write the proven fixes to the files
+  --max-length <n>  do not report if hanging for a second takes a longer string (100000)
+  --all             also list the ones it could not decide
+  --json            print the result as JSON
+  --lang <tr|en>    language of the output, the system language by default
+
+To skip a line, write "kordugum: ignore" on it or above it.
+Exit code is 1 when something is found, 2 on wrong usage.`,
+  linear: 'linear',
+  unknown: 'undecided',
+  exponential: 'exponential',
+  second: (n, recipe) => `~${n} characters take one second: ${recipe}`,
+  same: (speed) => `matches the same, ${speed}`,
+  badLength: '--max-length must be a positive number',
+  missing: (path) => `${path}: no such file, write a regex as /.../`,
+  total: (regex, stuck, slow, unknown) => `${regex} regex${regex === 1 ? '' : 'es'}, ${stuck} exponential, ${slow} slow, ${unknown} undecided`,
+  fixed: (n) => `${n} fixed`,
+};
+
+const texts = { tr, en };
+let lang: Lang = systemLang();
 
 const SOURCES = '**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}';
 const SKIP = /^(?:node_modules|\.git|dist.*|build|coverage)$|\.min\.|\.d\.[cm]?ts$/;
@@ -32,13 +70,14 @@ function recipe({ pumps, tail }: Attack): string {
 
 function describe(place: string, regex: { source: string; flags: string }, report: Report): string {
   const text = `/${regex.source}/${regex.flags}`;
-  if (report.kind === 'safe') return `${place}${styleText('green', 'doğrusal')}  ${text}`;
-  if (report.kind === 'unknown') return `${place}${styleText('dim', 'belirsiz')}  ${text}\n  ${report.reason}`;
-  const label = report.kind === 'stuck' ? styleText('red', 'üstel') : styleText('yellow', `n^${Math.round(report.growth.degree)}`);
-  const lines = [`${place}${label}  ${text}`, `  ~${report.growth.second} karakter bir saniye sürer: ${recipe(report.attack)}`];
+  const t = texts[lang];
+  if (report.kind === 'safe') return `${place}${styleText('green', t.linear)}  ${text}`;
+  if (report.kind === 'unknown') return `${place}${styleText('dim', t.unknown)}  ${text}\n  ${explain(report.reason, lang)}`;
+  const label = report.kind === 'stuck' ? styleText('red', t.exponential) : styleText('yellow', `n^${Math.round(report.growth.degree)}`);
+  const lines = [`${place}${label}  ${text}`, `  ${t.second(report.growth.second, recipe(report.attack))}`];
   if (report.fix) {
-    const note = report.fix.degree === 1 ? 'aynı eşleşir, doğrusal' : `aynı eşleşir, n^${report.fix.degree}`;
-    lines.push(`  ${styleText('green', `/${report.fix.source}/${regex.flags}`)}  ${note}`);
+    const speed = report.fix.degree === 1 ? t.linear : `n^${report.fix.degree}`;
+    lines.push(`  ${styleText('green', `/${report.fix.source}/${regex.flags}`)}  ${t.same(speed)}`);
   }
   return lines.join('\n');
 }
@@ -49,33 +88,53 @@ function filesIn(path: string): string[] {
 }
 
 function options() {
-  try {
-    return parseArgs({
-      allowPositionals: true,
-      options: {
-        duzelt: { type: 'boolean', default: false },
-        uzunluk: { type: 'string', default: '100000' },
-        hepsi: { type: 'boolean', default: false },
-        json: { type: 'boolean', default: false },
-        yardim: { type: 'boolean', short: 'h', default: false },
-      },
-    });
-  } catch (error) {
-    console.error(`${(error as Error).message}\n\n${HELP}`);
-    process.exit(2);
-  }
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      fix: { type: 'boolean' },
+      duzelt: { type: 'boolean' },
+      'max-length': { type: 'string' },
+      uzunluk: { type: 'string' },
+      all: { type: 'boolean' },
+      hepsi: { type: 'boolean' },
+      json: { type: 'boolean' },
+      lang: { type: 'string' },
+      dil: { type: 'string' },
+      help: { type: 'boolean', short: 'h' },
+      yardim: { type: 'boolean' },
+    },
+  });
+  const wanted = values.lang ?? values.dil;
+  if (wanted === 'tr' || wanted === 'en') lang = wanted;
+  else if (wanted !== undefined) throw new Error(`${wanted}: tr, en`);
+  return {
+    fix: values.fix ?? values.duzelt,
+    all: values.all ?? values.hepsi,
+    json: values.json,
+    help: values.help ?? values.yardim,
+    longest: Number(values['max-length'] ?? values.uzunluk ?? 100_000),
+    paths: positionals,
+  };
 }
 
-const { values, positionals } = options();
-if (values.yardim) {
-  console.log(HELP);
-  process.exit(0);
-}
-const longest = Number(values.uzunluk);
-if (!(longest > 0)) {
-  console.error('--uzunluk pozitif bir sayı olmalı');
+function stop(message: string): never {
+  console.error(message);
   process.exit(2);
 }
+
+let chosen: ReturnType<typeof options>;
+try {
+  chosen = options();
+} catch (error) {
+  stop(`${(error as Error).message}\n\n${texts[lang].help}`);
+}
+const { fix, all, json, help, longest, paths } = chosen;
+const t = texts[lang];
+if (help) {
+  console.log(t.help);
+  process.exit(0);
+}
+if (!(longest > 0)) stop(t.badLength);
 
 const known = new Map<string, Report>();
 const look = (regex: { source: string; flags: string }): Report => {
@@ -117,11 +176,11 @@ function scan(file: string): void {
   for (const regex of regexes) {
     const before = code.slice(0, regex.start);
     const line = before.split('\n').length;
-    if ([lines[line - 1], lines[line - 2]].some((text) => text?.includes('kordugum: yoksay'))) continue;
+    if ([lines[line - 1], lines[line - 2]].some((text) => text && /kordugum: (?:yoksay|ignore)/.test(text))) continue;
     const report = look(regex);
     tally(report);
-    if (!matters(report) && !(values.hepsi && report.kind === 'unknown')) continue;
-    if (values.duzelt && regex.literal && 'fix' in report && report.fix) {
+    if (!matters(report) && !(all && report.kind === 'unknown')) continue;
+    if (fix && regex.literal && 'fix' in report && report.fix) {
       edits.push({ start: regex.start, end: regex.end, text: `/${report.fix.source}/${regex.flags}` });
       counts.fixed++;
     }
@@ -134,35 +193,30 @@ function scan(file: string): void {
   }
 }
 
-for (const path of positionals.length ? positionals : ['.']) {
+for (const path of paths.length ? paths : ['.']) {
   if (existsSync(path)) {
     for (const file of filesIn(path)) scan(file);
     continue;
   }
   const direct = /^\/(.+)\/([a-z]*)$/s.exec(path);
-  if (!direct) {
-    console.error(`${path}: böyle bir dosya yok, regex ise /.../ biçiminde yaz`);
-    process.exit(2);
-  }
+  if (!direct) stop(t.missing(path));
   const regex = { source: direct[1]!, flags: direct[2]! };
   try {
     const report = look(regex);
     tally(report);
     findings.push({ regex: path, report });
   } catch (error) {
-    console.error((error as Error).message);
-    process.exit(2);
+    stop((error as Error).message);
   }
 }
 
-if (values.json) console.log(JSON.stringify({ counts, findings }, null, 2));
+if (json) console.log(JSON.stringify({ counts, findings }, null, 2));
 else {
   for (const { file, line, column, regex, report } of findings) {
     const [, source, flags] = /^\/(.*)\/([a-z]*)$/s.exec(regex)!;
     console.log(describe(file ? `${file}:${line}:${column}  ` : '', { source: source!, flags: flags! }, report));
   }
-  const parts = [`${counts.regex} regex`, `${counts.stuck} üstel`, `${counts.slow} yavaş`, `${counts.unknown} belirsiz`];
-  if (values.duzelt) parts.push(`${counts.fixed} düzeltildi`);
-  console.error(parts.join(', '));
+  const total = t.total(counts.regex, counts.stuck, counts.slow, counts.unknown);
+  console.error(fix ? `${total}, ${t.fixed(counts.fixed)}` : total);
 }
 process.exitCode = counts.stuck + counts.slow > counts.fixed ? 1 : 0;

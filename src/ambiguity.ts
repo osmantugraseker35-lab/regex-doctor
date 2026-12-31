@@ -49,7 +49,7 @@ export class Ambiguities {
 
   private spend(amount = 1): void {
     this.budget -= amount;
-    if (this.budget < 0) throw new TooBig('belirsizlik araması sınırı aştı');
+    if (this.budget < 0) throw new TooBig('search-limit');
   }
 
   private findComponents(): void {
