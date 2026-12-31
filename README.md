@@ -72,10 +72,6 @@ equal(parse('a|ab'), parse('ab|a'));  // { kind: 'different', text: 'ab' }
 
 ## Ölçümler
 
-@OLCUM@
-
-`node olcum/paketler.ts node_modules --recheck` aynı ölçümü verilen klasörde yapar.
-
 Testler rastgele regex üretip sonuçları Node'un kendi motoruyla karşılaştırıyor: 6000 regex'te eşleşmeler, 20.000 çiftte "aynı" ya da "ayrı" kararı, bulunan yavaş regexlerde düzeltilmişin eşleşmesi. Üretilen regexler CI'da her çalışmada değişiyor.
 
 ## Sınırlar
