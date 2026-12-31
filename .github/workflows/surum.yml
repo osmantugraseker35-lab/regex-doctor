@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 24
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: npm ci && npm run sayfa
+      - run: npm ci && npm run tip && npm test && npm run sayfa
       - run: cargo test --release --locked && cargo build --release --locked
         working-directory: masaustu
       - name: Yayınla

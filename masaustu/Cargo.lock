@@ -1035,7 +1035,7 @@ dependencies = [
 
 [[package]]
 name = "kordugum"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "serde_json",
  "sha2 0.10.9",
