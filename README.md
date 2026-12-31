@@ -72,6 +72,23 @@ equal(parse('a|ab'), parse('ab|a'));  // { kind: 'different', text: 'ab' }
 
 ## Ölçümler
 
+npm'deki popüler paketlerden toplanan 23.704 ayrı regex'te, yalnızca toplam sayılar:
+
+| Karar | Regex | |
+| --- | ---: | --- |
+| Doğrusal | 20.639 | kanıtlı |
+| Yavaş (n² ve üstü) | 2.692 | 654'ü doğrusala indi, 87'si hafifledi |
+| Üstel | 76 | 38'i doğrusala indi, 8'i hafifledi |
+| Belirsiz | 297 | |
+
+Bulunan metinler Node 26'nın kendi motorunda da denendi: 76 üstelin hepsi, 2.692 yavaşın 2.677'si gerçekten yavaşladı. Kalan 15'inde motor, sabit harflere bakıp metnin çoğunu atlıyor. Bir regex'e bakmak ortanca 0,2 ms sürüyor.
+
+Aynı işi yapan [recheck](https://github.com/makenowjust-labs/recheck) ile 4000 regex'lik örneklemde kararlar 3.875 regex'te aynı çıktı. recheck'in yavaş bulduğu hiçbir regex'e burada güvenli denmedi. Onun güvenli dediği 6 regex ise Node'da gerçekten yavaşladı. Regex başına 1,5 saniye sınırla recheck 71, bu araç sınırsız 60 regex'te kararsız kaldı. Toplam süre recheck'te 332, burada 78 saniye.
+
+Yavaşların çoğunun düzeltmesi yok, çünkü `/\?.*$/` gibi bir regex'in aynı eşleşen doğrusal karşılığı çoğu zaman yazılamıyor. Onlarda çare metnin boyunu regex'ten önce sınırlamak.
+
+`node olcum/paketler.ts node_modules --recheck` aynı ölçümü verilen klasörde yapar.
+
 Testler rastgele regex üretip sonuçları Node'un kendi motoruyla karşılaştırıyor: 6000 regex'te eşleşmeler, 20.000 çiftte "aynı" ya da "ayrı" kararı, bulunan yavaş regexlerde düzeltilmişin eşleşmesi. Üretilen regexler CI'da her çalışmada değişiyor.
 
 ## Sınırlar
