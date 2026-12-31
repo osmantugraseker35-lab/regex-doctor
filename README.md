@@ -2,6 +2,8 @@
 
 JavaScript regex'lerinden hangisinin hangi metinle kilitlendiğini bulur. Yerine, her metinde aynı eşleştiğini kanıtladığı hızlı karşılığını yazar.
 
+*[English summary below](#english)*
+
 **[Tarayıcıda dene](https://osmantugraseker35-lab.github.io/kordugum/)**
 
 ![Deneme sayfası: /^(\w+\s?)*$/ 56 karakterle bir saniye kilitleniyor, aynı harfler döngünün üç turuna da dört turuna da bölünebiliyor, \w+ ardına (?!\w) eklenince çözülüyor](docs/sayfa.png)
@@ -97,6 +99,19 @@ Testler rastgele regex üretip sonuçları Node'un kendi motoruyla karşılaşt�
 - `lastIndex` elle ayarlanıyorsa eklenen `(?<!…)` sonucu değiştirebilir.
 - Yazılan süre motorun ortalama hızına göre tahmindir. Yeni Chrome `/a+b/` gibi döngüyle başlayan regexlerin bir kısmını kendisi hızlandırıyor, Node 26 henüz yapmıyor.
 - `new RegExp(…)` yalnızca sabit metinle çağrılmışsa görülür. Sabit metinle çağrılanlar bildirilir ama dosyada değiştirilmez.
+
+## English
+
+Finds JavaScript regexes that hang on a hostile string (ReDoS), shows the string, and writes a replacement that is proven to match exactly the same way. [Try it in the browser](https://osmantugraseker35-lab.github.io/kordugum/): paste a regex or open a source file.
+
+```sh
+npx github:osmantugraseker35-lab/kordugum src            # report, exit code 1 on findings
+npx github:osmantugraseker35-lab/kordugum --duzelt src   # write the proven fixes
+```
+
+There is an ESLint rule too: `import kordugum from 'kordugum/eslint'` and add `kordugum.configs.onerilen`.
+
+The regex becomes an automaton and is checked for strings that can be read along many paths. A candidate fix is kept only after both engines are walked side by side through every reachable state, including capture groups and match position. In 23,704 regexes collected from popular npm packages it found 76 exponential ones, and all 76 really did hang Node.
 
 ## Geliştirme
 
