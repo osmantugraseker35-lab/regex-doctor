@@ -35,7 +35,9 @@ main {
 header {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   justify-content: space-between;
+  column-gap: 1.5rem;
   padding-block: 1.25rem;
 }
 
@@ -441,4 +443,41 @@ pre span {
 
 main {
   padding-bottom: 4rem;
+}
+
+:root[data-tema='acik'] {
+  color-scheme: light;
+}
+
+:root[data-tema='koyu'] {
+  color-scheme: dark;
+}
+
+.tema {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 0;
+  padding: 0.625rem 0;
+}
+
+nav a,
+.tema {
+  white-space: nowrap;
+}
+
+.tema[hidden] {
+  display: none;
+}
+
+/* Kâğıda her zaman açık renkler basılır. */
+@media print {
+  :root,
+  :root[data-tema] {
+    color-scheme: light;
+  }
 }

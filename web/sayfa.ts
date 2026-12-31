@@ -5,6 +5,7 @@ import { type Spot, scan } from './tara.ts';
 import type { Lap, RaceJob } from './yaris.ts';
 import { explain } from '../src/messages.ts';
 import { lang, t } from './metin.ts';
+import './tema.ts';
 
 type Child = Node | string;
 

@@ -17,6 +17,7 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='5' stroke-linecap='round'><path d='M3 22C14 22 18 10 29 10' stroke='%23d8412f'/><path d='M3 10C14 10 18 22 29 22' stroke='%231f6fb5'/></svg>" />
+    <script>try { const t = localStorage.getItem('kordugum-tema'); if (t === 'koyu' || t === 'acik') document.documentElement.dataset.tema = t; } catch {}</script>
     <link rel="stylesheet" href="../sayfa.css" />
   </head>
   <body>
@@ -25,6 +26,7 @@
       <nav>
         <a id="dil" href="../" lang="tr" hreflang="tr">Türkçe</a>
         <a href="https://github.com/osmantugraseker35-lab/kordugum">Source code</a>
+        <button type="button" class="tema" data-anahtar="kordugum-tema" data-koyu="Dark theme" data-acik="Light theme" hidden></button>
       </nav>
     </header>
     <main>
