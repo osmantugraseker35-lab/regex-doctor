@@ -22,7 +22,7 @@ interface Row extends Item {
   fixed: number | undefined;
   ms: number;
   fixMs: number;
-  /** Tahmin edilen ve ölçülen 200 ms boyları. */
+  /** Saldırı metni 200 ms'yi geçene kadar uzatılınca. */
   real?: { length: number; ms: number };
   recheck?: { status: string; ms: number };
 }
@@ -118,14 +118,17 @@ else {
     return out;
   };
   const bad = rows.filter((row) => row.real);
+  const fixes = bad.map((row) => row.fixMs).sort((a, b) => a - b);
   const times = rows.map((row) => row.ms).sort((a, b) => a - b);
   console.log(`bakılan: ${rows.length}`, tally(rows, (row) => row.kind));
   console.log('düzeltme:', tally(bad, (row) => `${row.kind} ${row.fixed === undefined ? 'yok' : row.fixed === 1 ? 'doğrusal' : 'daha az'}`));
   console.log('gerçek motorda 200 ms aşan:', tally(bad, (row) => `${row.kind} ${row.real!.ms > 200 ? 'evet' : 'hayır'}`));
-  console.log(`bakma süresi: ortanca ${times[times.length >> 1]!.toFixed(1)} ms, %99 ${times[Math.floor(times.length * 0.99)]!.toFixed(0)} ms`);
+  console.log(`bakma süresi: ortanca ${times[times.length >> 1]!.toFixed(1)} ms, %99 ${times[Math.floor(times.length * 0.99)]!.toFixed(0)} ms; düzeltme arama: ortanca ${fixes[fixes.length >> 1]!.toFixed(0)} ms`);
   for (const row of bad.filter(({ real }) => real!.ms <= 200)) console.log(`  ${row.kind} ${row.real!.ms.toFixed(0)} ms @${row.real!.length}  /${row.source.slice(0, 120)}/${row.flags}`);
   if (values.recheck) {
     console.log('kordugum / recheck:', tally(rows, (row) => `${row.kind} / ${row.recheck!.status}`));
+    const apart = rows.filter((row) => (row.kind === 'safe' && row.recheck!.status === 'vulnerable') || (row.real && row.recheck!.status === 'safe'));
+    for (const row of apart) console.log(`  ${row.kind} / ${row.recheck!.status}, gerçekte ${row.real ? `${row.real.ms.toFixed(0)} ms @${row.real.length}` : '-'}  /${row.source.slice(0, 120)}/${row.flags}`);
     console.log(`süre: kordugum ${(rows.reduce((sum, row) => sum + row.ms, 0) / 1000).toFixed(0)} sn, recheck ${(rows.reduce((sum, row) => sum + row.recheck!.ms, 0) / 1000).toFixed(0)} sn`);
   }
 }

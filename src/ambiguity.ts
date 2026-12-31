@@ -37,6 +37,8 @@ export class Ambiguities {
   private budget: number;
   /** Sorumlu döngü çiftleri, düzeltmenin ilerlemesini ölçmek için. */
   readonly spots = new Set<string>();
+  /** Her çift için bulunan ilk metin ve okunuşları. */
+  readonly pumps: Pump[] = [];
 
   constructor(graph: Graph, budget = 3_000_000) {
     this.graph = graph;
@@ -150,7 +152,10 @@ export class Ambiguities {
   /** Her döngü bileşeni için en çok bir üstel tanık. */
   exponential(): Ambiguity[] {
     const found = this.loops.flatMap((id) => this.exponentialIn(id) ?? []);
-    for (const { last } of found) this.spots.add(`${this.graph.configs[last]!.pc}`);
+    for (const { last, pumps } of found) {
+      this.spots.add(`${this.graph.configs[last]!.pc}`);
+      this.pumps.push(...pumps);
+    }
     return found;
   }
 
@@ -236,6 +241,7 @@ export class Ambiguities {
         const link = this.link(a, b, reach);
         if (!link) continue;
         this.spots.add(`${this.graph.configs[link.p]!.pc} ${this.graph.configs[link.q]!.pc}`);
+        this.pumps.push(link.pump);
         links.set(a, [...(links.get(a) ?? []), { to: b, ...link }]);
       }
     }

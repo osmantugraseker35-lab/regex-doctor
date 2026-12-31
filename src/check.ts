@@ -48,15 +48,31 @@ function attempt(pattern: Pattern, loose: number, prune: boolean, limit: number)
 
 const PLANS: [loose: number, prune: boolean, limit: number][] = [[64, true, 4000], [3, true, 2000], [2, false, 2000]];
 
-/** Ölçmeden, yalnızca otomattan: kaçıncı dereceden, kaç yerde. */
-export function rank(pattern: Pattern): { degree: number; spots: number } {
+export interface Rank {
+  degree: number;
+  /** Kaç döngü çifti sorumlu. */
+  spots: number;
+  /** Sorumlu okunuşların geçtiği kümelerin kaynaktaki yerleri, bilinmiyorsa yok. */
+  hot?: Set<number>;
+}
+
+/** Ölçmeden, yalnızca otomattan. */
+export function rank(pattern: Pattern): Rank {
   for (const [loose, prune, limit] of PLANS) {
     try {
       const graph = new Graph(compile(pattern, pattern.body, { loose, limit: 10_000 }), { prune, limit });
       const search = new Ambiguities(graph, 1_000_000);
       const exponential = search.exponential().length > 0;
       const degree = search.polynomial()?.degree ?? 1;
-      return { degree: exponential ? Infinity : degree, spots: search.spots.size };
+      const { ops } = graph.walker.program;
+      const states = search.pumps.flatMap(({ readings }) => readings.flat());
+      const hot = new Set(
+        states.flatMap((state) => {
+          const op = ops[graph.configs[state]!.pc - 1]!;
+          return op.op === 'set' && op.node?.from !== undefined ? [op.node.from] : [];
+        }),
+      );
+      return { degree: exponential ? Infinity : degree, spots: search.spots.size, hot };
     } catch (error) {
       if (!(error instanceof TooBig)) throw error;
     }

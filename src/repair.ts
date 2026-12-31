@@ -1,4 +1,4 @@
-import { rank } from './check.ts';
+import { type Rank, rank } from './check.ts';
 import { equal } from './equal.ts';
 import { type Node, type Pattern, Unsupported, children, nullable, parse, withChildren } from './parse.ts';
 import { print, setSource } from './print.ts';
@@ -33,6 +33,7 @@ function tidy(node: Node): Node {
     const options = inner.options.flatMap((option) => (option.t === 'alt' ? option.options : [option]));
     return options.length === 1 ? options[0]! : { t: 'alt', options };
   }
+  if (inner.t === 'repeat' && inner.max === 0) return { t: 'empty' };
   if (inner.t === 'repeat' && inner.min === 1 && inner.max === 1) return inner.body;
   return inner;
 }
@@ -68,6 +69,8 @@ function firstOf(node: Node): CharSet {
 
 class Rules {
   readonly pattern: Pattern;
+  /** Yalnızca bu yerlerdeki kümelere dokunan parçalar değiştirilir. */
+  private hot: Set<number> | undefined;
   /** Yazarın kümeleri kendi yazdığı gibi kalır. */
   private readonly written: { set: CharSet; raw: string }[] = [];
 
@@ -89,11 +92,32 @@ class Rules {
     return { t: 'look', behind, negate: true, body: this.set(set) };
   }
 
-  /** Bu düğümün yerine geçebilecekler. Doğru olmaları gerekmez, kanıtlayıcı eler. */
-  at(node: Node): Node[] {
+  /** İki kümenin birleşimi, yazarın yazdığı parçalarla. */
+  private join(a: Node & { t: 'set' }, b: Node & { t: 'set' }): Node {
+    const set = union(a.set, b.set);
+    const plain = this.set(set) as Node & { t: 'set' };
+    const inside = [a.raw, b.raw].map((raw) => (/^\[(?!\^)/.test(raw) ? raw.slice(1, -1) : /^(?:\w|\\.+)$/s.test(raw) ? raw : undefined));
+    if (this.pattern.flags.includes('v') || inside.includes(undefined)) return plain;
+    const raw = `[${inside.join('')}]`;
+    return raw.length < plain.raw.length ? { t: 'set', set, raw } : plain;
+  }
+
+  private touches(node: Node): boolean {
+    if (!this.hot) return true;
+    return node.t === 'set' ? node.from !== undefined && this.hot.has(node.from) : children(node).some((child) => this.touches(child));
+  }
+
+  /** Regex'in tek değişiklikle varılan hâlleri. Doğru olmaları gerekmez, kanıtlayıcı eler. */
+  candidates(body: Node, hot: Set<number> | undefined): Node[] {
+    this.hot = hot;
+    return [...this.everywhere(body, EMPTY), ...this.atStart(body)];
+  }
+
+  /** `follow`: içinde bulunulan döngüden sonra gelebilecek karakterler. */
+  private at(node: Node, follow: CharSet): Node[] {
     if (node.t === 'repeat') return this.atRepeat(node);
     if (node.t === 'seq') return this.atSequence(node.items);
-    if (node.t === 'alt') return this.atChoice(node.options);
+    if (node.t === 'alt') return this.atChoice(node.options, follow);
     return [];
   }
 
@@ -102,7 +126,13 @@ class Rules {
     const { body, min, max, lazy } = node;
     const set = charsOf(body);
     if (set && max === Infinity && !lazy) out.push(seq(node, this.near(set, false)));
-    if (max !== Infinity) return out;
+    if (max !== Infinity) {
+      // X{1,6} yerine (?:X{6}|X{1,5}(?!X))
+      if (set && !lazy && max > min) out.push(alt(repeat(body, max, max), seq(repeat(body, min, max - 1), this.near(set, false))));
+      return out;
+    }
+    // Bir turu her şeyi okuyabiliyorsa ikincisi gereksizdir
+    if (!set && min <= 1) out.push(repeat(body, min, 1, lazy));
 
     const inner = body.t === 'group' ? body.body : body;
     const wrap = (next: Node): Node => (body.t === 'group' ? { ...body, body: next } : next);
@@ -167,6 +197,7 @@ class Rules {
     const out: Node[] = [];
     const swap = (at: number, remove: number, ...next: Node[]) => out.push(seq(...items.slice(0, at), ...next, ...items.slice(at + remove)));
     items.forEach((item, i) => {
+      if (!items.slice(i, i + 3).some((near) => this.touches(near))) return;
       const next = items[i + 1];
       const loop = this.loopIn(item);
       if (!loop || !next) return;
@@ -221,26 +252,62 @@ class Rules {
     return inner && { node: inner.node, put: (next) => ({ ...node, body: inner.put(next) }) };
   }
 
-  private atChoice(options: Node[]): Node[] {
+  private atChoice(options: Node[], follow: CharSet): Node[] {
     const out: Node[] = [];
-    const texts = options.map(print);
     options.forEach((option, i) => {
-      if (texts.indexOf(texts[i]!) < i) out.push(tidy(alt(...options.filter((_, k) => k !== i))));
+      if (!this.touches(option)) return;
+      // [^()]|<<x>> yerine [^()]
+      out.push(alt(...options.filter((_, k) => k !== i)));
+      if (option.t === 'set') out.push(...this.apart(options, i, option.set, follow));
+      const last = option.t === 'seq' ? option.items.at(-1)! : option;
+      // \r\n?|[^] yerine \r\n|[^]
+      if (last.t === 'repeat' && last.min === 0) {
+        const full = { ...last, min: 1 };
+        out.push(alt(...options.with(i, option.t === 'seq' ? seq(...option.items.with(-1, full)) : full)));
+      }
       for (let k = i + 1; k < options.length; k++) {
         const [a, b] = [option, options[k]!];
         const rest = options.filter((_, j) => j !== k);
         if (a.t === 'set' && b.t === 'set') {
-          rest[i] = this.set(union(a.set, b.set));
-          out.push(tidy(alt(...rest)));
+          rest[i] = this.join(a, b);
+          out.push(alt(...rest));
         }
         // ab|ac yerine a(?:b|c)
         const [left, right] = [a.t === 'seq' ? a.items : [a], b.t === 'seq' ? b.items : [b]];
         if (k === i + 1 && print(left[0]!) === print(right[0]!) && left.length + right.length > 2) {
           rest[i] = seq(left[0]!, alt(seq(...left.slice(1)), seq(...right.slice(1))));
-          out.push(tidy(alt(...rest)));
+          out.push(alt(...rest));
         }
       }
     });
+    return out;
+  }
+
+  /**
+   * Aynı karakterle başlayan uzun seçenek varsa tek karakterlik seçenek onu bırakır: \\.|[^"] yerine \\.|[^"\\]
+   * Uzunu okunamadığında ya da döngü hemen ardından bitecekse karakter yine tek başına okunur: \\(?![^"])
+   */
+  private apart(options: Node[], at: number, set: CharSet, follow: CharSet): Node[] {
+    const out: Node[] = [];
+    const without = (shared: CharSet, extra: Node[]) => {
+      const kept = minus(set, shared);
+      out.push(alt(...options.flatMap((option, i) => (i !== at ? [option] : kept.length ? [this.set(kept)] : [])), ...extra));
+    };
+    let all = EMPTY;
+    const alone: Node[] = [];
+    options.forEach((option, i) => {
+      if (i === at) return;
+      const [first, ...rest] = option.t === 'seq' ? option.items : [option];
+      const shared = first!.t === 'set' ? intersect(set, first!.set) : EMPTY;
+      if (!shared.length) return;
+      const more = minus(firstOf(seq(...rest)), follow);
+      const extra = rest.length ? [more.length ? seq(this.set(shared), this.near(more, false)) : this.set(shared)] : [];
+      without(shared, []);
+      if (extra.length) without(shared, extra);
+      all = union(all, shared);
+      alone.push(...extra);
+    });
+    if (alone.length > 1) without(all, alone);
     return out;
   }
 
@@ -249,7 +316,7 @@ class Rules {
    * Dizi boş da olabiliyorsa yalnızca kendisi korunur, çünkü önceki eşleşme boşlukta bitmiş olabilir:
    * \s*, yerine (?:(?<!\s)\s+)?,
    */
-  atStart(body: Node): Node[] {
+  private atStart(body: Node): Node[] {
     if (this.pattern.flags.includes('y')) return [];
     const guard = (option: Node): Node[] => {
       const items = option.t === 'seq' ? option.items : [option];
@@ -273,18 +340,26 @@ class Rules {
     return body.options.flatMap((option, i) => guard(option).map((next) => alt(...body.options.with(i, next))));
   }
 
-  everywhere(node: Node): Node[] {
+  private everywhere(node: Node, follow: CharSet): Node[] {
+    // Bakınmanın içi değişirse kanıt yapılamaz.
+    if (node.t === 'look' || !this.touches(node)) return [];
     const parts = children(node);
+    const after = (i: number): CharSet => {
+      if (node.t !== 'seq') return follow;
+      const rest = seq(...parts.slice(i + 1));
+      return nullable(rest) ? union(firstOf(rest), follow) : firstOf(rest);
+    };
     return [
-      ...this.at(node),
-      ...parts.flatMap((part, i) => this.everywhere(part).map((next) => withChildren(node, parts.with(i, next)))),
+      ...this.at(node, follow),
+      ...parts.flatMap((part, i) => this.everywhere(part, after(i)).map((next) => withChildren(node, parts.with(i, next)))),
     ];
   }
 }
 
-interface Candidate extends Repair {
-  body: Node;
-  spots: number;
+interface Candidate extends Rank {
+  source: string;
+  pattern: Pattern;
+  states: number;
 }
 
 const better = (a: Candidate, b: Candidate) => a.degree - b.degree || a.spots - b.spots || a.source.length - b.source.length;
@@ -293,22 +368,22 @@ const better = (a: Candidate, b: Candidate) => a.degree - b.degree || a.spots - 
  * Kuralları art arda uygular. Her aday özgün regex'le karşılaştırılır, eşdeğerliği kanıtlanamayan atılır.
  * Doğrusal bir karşılık bulunamazsa derecesi en çok düşen döner.
  */
-export function repair(pattern: Pattern, { time = 5000, tries = 500, depth = 4 } = {}): Repair | undefined {
+export function repair(pattern: Pattern, { time = 5000, tries = 600, depth = 5 } = {}): Repair | undefined {
   const until = performance.now() + time;
-  const rules = new Rules(pattern);
-  const first: Candidate = { source: pattern.source, body: tidy(pattern.body), states: 0, ...rank(pattern) };
+  // Süre yalnızca emniyet payı: sonuç makinenin hızına değil deneme sayısına bağlı olsun.
+  const over = () => tries <= 0 || performance.now() > until;
   if (equal(pattern, pattern).kind !== 'equal') return undefined;
-  const seen = new Set([pattern.source, print(first.body)]);
+  const rules = new Rules(pattern);
+  const first: Candidate = { source: pattern.source, pattern, states: 0, ...rank(pattern) };
+  const seen = new Set([pattern.source, print(tidy(pattern.body))]);
   let level = [first];
   let best = first;
-  for (let round = 0; round < depth && level.length; round++) {
-    const found: Candidate[] = [];
+  for (let round = 0; round < depth && level.length && best.degree > 1; round++) {
+    const ranked: Candidate[] = [];
     for (const parent of level) {
-      for (const next of [...rules.everywhere(parent.body), ...rules.atStart(parent.body)]) {
-        // Süre yalnızca emniyet payı: sonuç makinenin hızına değil deneme sayısına bağlı olsun.
-        if (tries <= 0 || performance.now() > until) break;
-        const body = tidy(next);
-        const source = print(body);
+      for (const next of rules.candidates(tidy(parent.pattern.body), parent.hot)) {
+        if (over()) break;
+        const source = print(tidy(next));
         if (seen.has(source) || source.length > pattern.source.length * 3 + 40) continue;
         seen.add(source);
         tries--;
@@ -319,16 +394,26 @@ export function repair(pattern: Pattern, { time = 5000, tries = 500, depth = 4 }
           if (error instanceof SyntaxError || error instanceof Unsupported) continue;
           throw error;
         }
-        const { degree, spots } = rank(changed);
-        if (degree > parent.degree || (degree === parent.degree && spots > parent.spots)) continue;
-        const proof = equal(pattern, changed);
-        if (proof.kind === 'equal') found.push({ source, body, degree, spots, states: proof.states });
+        const now = rank(changed);
+        // İç içe döngüler tek yer sayılır, biri çözülünce sayı bir artabilir.
+        const slack = now.degree === Infinity ? 1 : 0;
+        if (now.degree < parent.degree || (now.degree === parent.degree && now.spots <= parent.spots + slack)) ranked.push({ source, pattern: changed, states: 0, ...now });
       }
     }
-    found.sort(better);
-    if (found[0] && better(found[0], best) < 0 && found[0].degree < first.degree) best = found[0];
-    if (best.degree === 1) break;
-    level = found.slice(0, 6);
+    // Kanıt pahalı: umut verenlerden başlanır, yeterince bulununca durulur.
+    ranked.sort(better);
+    const short = ranked.toSorted((a, b) => a.source.length - b.source.length);
+    level = [];
+    for (const candidate of new Set(ranked.flatMap((one, i) => [one, short[i]!]))) {
+      if (level.length === 8 || over()) break;
+      const proof = equal(pattern, candidate.pattern);
+      if (proof.kind !== 'equal') continue;
+      candidate.states = proof.states;
+      level.push(candidate);
+      if (candidate.degree === 1) break;
+    }
+    const top = level.toSorted(better)[0];
+    if (top && top.degree < first.degree && better(top, best) < 0) best = top;
   }
   return best === first ? undefined : { source: best.source, degree: best.degree, states: best.states };
 }
