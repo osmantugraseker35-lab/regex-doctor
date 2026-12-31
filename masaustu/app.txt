@@ -1,2 +1,2 @@
-kördüğüm
+Regex Doctor
 ../dist-sayfa
