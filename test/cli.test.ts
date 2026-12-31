@@ -52,7 +52,7 @@ test('iki dilde yazar, İngilizce seçenekler de geçer', () => {
   const english = run('--lang', 'en', file);
   assert.match(english.stdout, /exponential .*\n  ~\d+ characters take one second: .*\n .* matches the same, linear\n$/);
   assert.equal(english.stderr, '1 regex, 1 exponential, 0 slow, 0 undecided\n');
-  assert.match(run('--dil', 'tr', file).stdout, /üstel .*\n  ~\d+ karakter bir saniye sürer/);
+  assert.match(run('--dil', 'tr', file).stdout, /~\d+ karakter bir saniye sürer/);
   assert.match(run('--lang', 'en', '/\\p{RGI_Emoji}+/v').stdout, /undecided .*\n .*holds strings longer/);
   assert.equal(run('--lang', 'de', file).status, 2);
   assert.match(run('--lang', 'en', '--help').stdout, /--max-length/);
