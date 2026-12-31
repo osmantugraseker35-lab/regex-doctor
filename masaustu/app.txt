@@ -1,0 +1,2 @@
+kördüğüm
+../dist-sayfa

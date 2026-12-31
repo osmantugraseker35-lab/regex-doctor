@@ -10,6 +10,12 @@ JavaScript regex'lerinden hangisinin hangi metinle kilitlendiğini bulur. Yerine
 
 `/^(\w+\s?)*$/` masum görünür, testlerden de geçer. Sonu tutmayan 55 karakterlik bir metin ise onu saniyelerce, 80 karakterlik bir metin saatlerce uğraştırır. Node tek iş parçacığında çalıştığı için o sırada sunucu kimseye yanıt veremez.
 
+## İndir
+
+Windows için [kordugum.exe](https://github.com/osmantugraseker35-lab/kordugum/releases/latest/download/kordugum.exe): indirip çift tıkla, kurulum istemez. Deneme sayfasının aynısıdır.
+
+Exe imzasız olduğu için Windows ilk açılışta uyarır: "Ek bilgi", sonra "Yine de çalıştır". WebView2 ister, Windows 11'de hazır gelir. Her açılışta bir kez yeni sürüm için GitHub'a bakar.
+
 ## Kullanım
 
 ```sh
@@ -143,6 +149,10 @@ export default [kordugum.configs.recommended];
 **How it works.** The regex becomes an automaton and is checked for strings that can be read along many paths. A candidate fix is kept only after both engines are walked side by side through every state they can reach, including capture groups and match position. One differing state throws the candidate away.
 
 In 23,704 regexes collected from popular npm packages it found 76 exponential ones, and all 76 really did hang Node.
+
+### Download
+
+[kordugum.exe](https://github.com/osmantugraseker35-lab/kordugum/releases/latest/download/kordugum.exe) for Windows runs the same page as the browser demo, no installation. It is unsigned, so Windows warns on first launch: "More info", then "Run anyway". It needs WebView2, which Windows 11 includes, and checks GitHub for an update once at each launch.
 
 ## Geliştirme
 
