@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "web", "build.ts"]
+  "include": ["src", "test", "web", "olcum", "build.ts"]
 }

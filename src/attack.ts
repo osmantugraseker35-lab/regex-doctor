@@ -1,6 +1,6 @@
 import type { Ambiguity } from './ambiguity.ts';
 import type { Graph } from './explore.ts';
-import { compile } from './program.ts';
+import { type Program, compile } from './program.ts';
 import type { Pattern } from './parse.ts';
 import { makeRunner } from './run.ts';
 
@@ -89,6 +89,32 @@ export function growth(
   return { exponential, degree, repeats: low, length: length(low), steps: most, second: length(second) };
 }
 
+/** Koşullara bakmadan, regex'i baştan sona geçen en kısa metin. */
+function shortest(program: Program): number[] {
+  const { ops, alphabet } = program;
+  const seen = new Set<number>();
+  let level: { pc: number; word: number[] }[] = [{ pc: ops.findIndex((op) => op.op === 'save'), word: [] }];
+  while (level.length) {
+    const deeper: typeof level = [];
+    for (let path = level.pop(); path; path = level.pop()) {
+      const { pc, word } = path;
+      if (seen.has(pc)) continue;
+      seen.add(pc);
+      const op = ops[pc]!;
+      if (op.op === 'match') return word;
+      if (op.op === 'split') level.push({ pc: op.a, word }, { pc: op.b, word });
+      else if (op.op === 'jump') level.push({ pc: op.a, word });
+      else if (op.op === 'look') level.push({ pc: op.next, word });
+      else if (op.op === 'set') {
+        const letter = alphabet.table(op.set).indexOf(1);
+        if (letter >= 0) deeper.push({ pc: pc + 1, word: [...word, alphabet.sample(letter)] });
+      } else level.push({ pc: pc + 1, word });
+    }
+    level = deeper;
+  }
+  return [];
+}
+
 /**
  * Bakınma ve geri başvuru otomata sığmaz, bulunan belirsizlik gerçekte işlemeyebilir.
  * O zaman kısa yinelemeler doğrudan makinede denenir.
@@ -98,6 +124,22 @@ export function guess(pattern: Pattern): { attack: Attack; growth: Growth } | un
   const { alphabet } = program;
   const run = makeRunner(program);
   const letters = Array.from({ length: Math.min(alphabet.size, 60) }, (_, letter) => alphabet.sample(letter));
+  const measure = (word: number[], tail: number[]) => {
+    const codes = (repeats: number) => [...new Array<number[]>(repeats).fill(word).flat(), ...tail];
+    const measured = growth(
+      (repeats) => run(codes(repeats), LIMIT),
+      (repeats) => codes(repeats).length,
+    );
+    return measured && { attack: { pumps: [{ lead: '', word: textOf(word) }], tail: textOf(tail) }, growth: measured };
+  };
+  // Motor sabit harfleri önceden arar, onları içermeyen metni hiç denemeden geçebilir.
+  const whole = shortest(program);
+  if (whole.length > 1) {
+    for (const tail of [[], [letters[0]!], [0x0a]]) {
+      const found = measure(whole, tail);
+      if (found) return found;
+    }
+  }
   let best: { word: number[]; tail: number[]; steps: number } | undefined;
   const pairs = letters.length <= 12 ? letters.flatMap((a) => letters.filter((b) => b !== a).map((b) => [a, b])) : [];
   for (const word of [...letters.map((letter) => [letter]), ...pairs]) {
@@ -107,14 +149,7 @@ export function guess(pattern: Pattern): { attack: Attack; growth: Growth } | un
       if (!best || cost > best.steps * 1.2) best = { word, tail, steps: cost };
     }
   }
-  if (!best) return undefined;
-  const { word, tail } = best;
-  const codes = (repeats: number) => [...new Array<number[]>(repeats).fill(word).flat(), ...tail];
-  const measured = growth(
-    (repeats) => run(codes(repeats), LIMIT),
-    (repeats) => codes(repeats).length,
-  );
-  return measured && { attack: { pumps: [{ lead: '', word: textOf(word) }], tail: textOf(tail) }, growth: measured };
+  return best && measure(best.word, best.tail);
 }
 
 /** Otomatın bulduğu belirsizliği gerçekten yavaşlatan bir metne çevirir. Yavaşlatamıyorsa `undefined`. */

@@ -77,3 +77,29 @@ test('doğrusal denen regex hiçbir yinelemede doğrusaldan hızlı büyümez, b
   }
   assert.ok(counts['safe']! > 10 && counts['slow']! > 10 && counts['stuck']! > 10, JSON.stringify(counts));
 });
+
+test('iki okunuş aynı metni ayrı yollardan geçirir', () => {
+  const readings = (source: string) => {
+    const verdict = check(source);
+    assert.ok('readings' in verdict && verdict.readings, source);
+    const { word, places, rounds } = verdict.readings;
+    return { word, parts: places.map((reading) => reading.map((place) => place && source.slice(place.from, place.to))), rounds };
+  };
+  assert.deepEqual(readings('^(\\w+\\s?)*$'), {
+    word: 'aa aa',
+    parts: [['\\w', '\\w', '\\s', '\\w', '\\w'], ['\\w', '\\w', '\\s', '\\w', '\\w']],
+    rounds: [[1, 1, 1, 2, 3], [1, 2, 2, 3, 4]],
+  });
+  // Başlamamış okunuşun yeri yoktur.
+  assert.deepEqual(readings('\\s+$').parts, [[undefined, undefined], ['\\s', '\\s']]);
+
+  for (const source of ['(a+)+$', '(?:a|a)*b', '(x+x+)+y', '^(?:(?:ab)*)*c$', '(a*)*b', '^(.*?),(.*?),x$', '(?:a|b|ab)*c']) {
+    const { word, parts, rounds } = readings(source);
+    const verdict = check(source);
+    const places = 'readings' in verdict ? verdict.readings!.places : [];
+    assert.notDeepEqual([places[0], rounds[0]], [places[1], rounds[1]], source);
+    for (const reading of parts) {
+      [...word].forEach((letter, i) => reading[i] && assert.match(letter, new RegExp(`^${reading[i]}$`), source));
+    }
+  }
+});

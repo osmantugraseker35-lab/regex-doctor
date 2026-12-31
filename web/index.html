@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>kördüğüm: kilitlenen regexleri bul, çöz</title>
+    <meta name="description" content="JavaScript regex'inin hangi metinle kilitlendiğini bulur, aynı eşleştiği kanıtlanmış hızlı karşılığını yazar." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='5' stroke-linecap='round'><path d='M3 22C14 22 18 10 29 10' stroke='%23d8412f'/><path d='M3 10C14 10 18 22 29 22' stroke='%231f6fb5'/></svg>" />
+    <link rel="stylesheet" href="sayfa.css" />
+  </head>
+  <body>
+    <header>
+      <h1>kördüğüm</h1>
+      <a href="https://github.com/osmantugraseker35-lab/kordugum">Kaynak kodu</a>
+    </header>
+    <main>
+      <form id="giris">
+        <label for="regex">Regex</label>
+        <div class="alan">
+          <input id="regex" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" />
+        </div>
+        <p class="ornekler">
+          Dene:
+          <button type="button" data-regex="/^(\w+\s?)*$/">kelime listesi</button>
+          <button type="button" data-regex="/^([a-z0-9]+[-._]?)*@/i">e-posta başı</button>
+          <button type="button" data-regex="/^\s+|\s+$/g">boşluk kırpma</button>
+          <button type="button" data-regex="/^(.*?),(.*?),(.*?),x$/">virgüllü satır</button>
+          <button type="button" data-regex="/&lt;!--(.*?)--&gt;/">çözülmeyen</button>
+          <button type="button" data-regex="/^\d{4}-\d{2}-\d{2}$/">sağlam</button>
+        </p>
+      </form>
+      <div id="sonuc" aria-live="polite"></div>
+
+      <section id="esit">
+        <h2>İki regex aynı mı?</h2>
+        <p>Metin denemez, kanıtlar: ya her metinde aynı yerleri aynı gruplarla yakalarlar ya da ayrıldıkları metin çıkar.</p>
+        <form>
+          <label>İlki <input id="sol" spellcheck="false" autocomplete="off" autocapitalize="off" value="/(a|ab)(c|bcd)?/" /></label>
+          <label>İkincisi <input id="sag" spellcheck="false" autocomplete="off" autocapitalize="off" value="/(ab|a)(bcd|c)?/" /></label>
+        </form>
+        <div id="esit-sonuc" aria-live="polite"></div>
+      </section>
+
+      <section id="kur">
+        <h2>Kendi kodunda</h2>
+        <pre><code>npm install -D github:osmantugraseker35-lab/kordugum
+npx kordugum src            <span>bulduklarını yazar</span>
+npx kordugum --duzelt src   <span>kanıtlı düzeltmeleri dosyaya işler</span></code></pre>
+        <p>ESLint kuralı da var, <a href="https://github.com/osmantugraseker35-lab/kordugum#eslint">README'de</a> anlatılıyor.</p>
+      </section>
+    </main>
+    <script type="module" src="sayfa.js"></script>
+  </body>
+</html>

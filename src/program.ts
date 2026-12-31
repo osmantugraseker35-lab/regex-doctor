@@ -29,6 +29,8 @@ export interface Program {
   unicode: boolean;
   max: number;
   alphabet: Alphabet;
+  /** İçinde başka döngü olan döngülerin tur başlangıçları. */
+  laps: Set<number>;
 }
 
 export class TooBig extends Error {}
@@ -106,6 +108,8 @@ function foldSets(node: Node, unicode: boolean): Node {
   return withChildren(node, children(node).map((child) => foldSets(child, unicode)));
 }
 
+const looping = (node: Node): boolean => (node.t === 'repeat' && node.max > 1) || children(node).some(looping);
+
 /** Bakınmanın gövdesi tek karakterse o karakterin kümesi. */
 function single(node: Node): CharSet | undefined {
   if (node.t === 'set') return node.set;
@@ -133,6 +137,7 @@ interface Options {
 export function compile(pattern: Pattern, body: Node, { limit = 20_000, loose }: Options = {}): Program {
   const ops: Op[] = [];
   let loops = 0;
+  const laps = new Set<number>();
   const groupNodes = new Map<number, Node>();
   const opened = new Set<number>();
   const collect = (node: Node) => {
@@ -146,6 +151,11 @@ export function compile(pattern: Pattern, body: Node, { limit = 20_000, loose }:
     return op;
   };
 
+  const lap = (body: Node, step: 1 | -1) => {
+    if (looping(body)) laps.add(ops.length);
+    walk(body, step);
+  };
+
   const star = (node: Node & { t: 'repeat' }, step: 1 | -1, inner: number[]) => {
     const fork = emit({ op: 'split', a: 0, b: 0 });
     const top = ops.length - 1;
@@ -153,7 +163,7 @@ export function compile(pattern: Pattern, body: Node, { limit = 20_000, loose }:
     const entry = ops.length;
     if (inner.length) emit({ op: 'clear', groups: inner });
     if (loop >= 0) emit({ op: 'mark', loop });
-    walk(node.body, step);
+    lap(node.body, step);
     if (loop >= 0) emit({ op: 'moved', loop });
     emit({ op: 'jump', a: top });
     [fork.a, fork.b] = node.lazy ? [ops.length, entry] : [entry, ops.length];
@@ -201,7 +211,7 @@ export function compile(pattern: Pattern, body: Node, { limit = 20_000, loose }:
         }
         for (let i = 0; i < node.min; i++) {
           if (inner.length && i > 0) emit({ op: 'clear', groups: inner });
-          walk(node.body, step);
+          lap(node.body, step);
           // Gövde hiç komut üretmiyorsa milyon kez dönmenin anlamı yok.
           if (node.body.t === 'empty') break;
         }
@@ -217,7 +227,7 @@ export function compile(pattern: Pattern, body: Node, { limit = 20_000, loose }:
           const loop = nullable(node.body) ? loops++ : -1;
           if (inner.length) emit({ op: 'clear', groups: inner });
           if (loop >= 0) emit({ op: 'mark', loop });
-          walk(node.body, step);
+          lap(node.body, step);
           if (loop >= 0) emit({ op: 'moved', loop });
           if (node.lazy) fork.b = entry;
           else fork.a = entry;
@@ -275,12 +285,12 @@ export function compile(pattern: Pattern, body: Node, { limit = 20_000, loose }:
 
   const sets = new Set(
     ops.flatMap((op) => {
-    if (op.op === 'set' || op.op === 'near') return [op.set];
-    if (op.op === 'edge') return op.word.length ? [op.word] : op.lines ? [LINE] : [];
-    return [];
-  }),
+      if (op.op === 'set' || op.op === 'near') return [op.set];
+      if (op.op === 'edge') return op.word.length ? [op.word] : op.lines ? [LINE] : [];
+      return [];
+    }),
   );
   const alphabet = alphabetOf([...sets], pattern.max);
   if (alphabet.size > 400) throw new TooBig('regex çok fazla karakter kümesi ayırıyor');
-  return { ops, groups: pattern.groups, loops, unicode: pattern.unicode, max: pattern.max, alphabet };
+  return { ops, groups: pattern.groups, loops, unicode: pattern.unicode, max: pattern.max, alphabet, laps };
 }

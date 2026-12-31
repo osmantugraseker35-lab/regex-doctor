@@ -1,4 +1,4 @@
-import { Ambiguities, type Ambiguity } from './ambiguity.ts';
+import { Ambiguities, type Ambiguity, type Pump } from './ambiguity.ts';
 import { type Attack, type Growth, attackFor, guess } from './attack.ts';
 import { Graph } from './explore.ts';
 import { type Pattern, Unsupported, parse } from './parse.ts';
@@ -7,9 +7,17 @@ import { TooBig, compile } from './program.ts';
 export interface Danger {
   attack: Attack;
   growth: Growth;
-  /** Yinelenen metnin iki ayrı okunuşu, her harf için kaynakta onu okuyan yer. Denenerek bulunduysa yok. */
-  readings?: { word: string; places: [Place[], Place[]] };
+  /** Aynı metnin iki ayrı okunuşu, her harf için kaynakta onu okuyan yer. Denenerek bulunduysa yok. */
+  readings?: {
+    word: string;
+    places: [Reading, Reading];
+    /** Her harf dış döngünün kaçıncı turunda okunuyor. */
+    rounds: [number[], number[]];
+  };
 }
+
+/** Eşleşme henüz başlamadıysa yer boştur: arama o harfin ötesinden başlamayı deneyecek. */
+export type Reading = (Place | undefined)[];
 
 export interface Place {
   from: number;
@@ -56,6 +64,41 @@ export function rank(pattern: Pattern): { degree: number; spots: number } {
   return { degree: Infinity, spots: Infinity };
 }
 
+function readingsOf({ configs, walker }: Graph, { word, readings }: Pump): NonNullable<Danger['readings']> {
+  const { ops, alphabet } = walker.program;
+  const letters = word.map((letter) => String.fromCodePoint(alphabet.sample(letter)));
+  // Yineleme başladığı duruma döner, ilk harften önceki durum da sonuncusudur.
+  const origin = readings[0].at(-1)!;
+  const merges = origin === readings[1].at(-1);
+  const place = (state: number) => {
+    const op = ops[configs[state]!.pc - 1]!;
+    const node = op.op === 'set' ? op.node : undefined;
+    return node?.to === undefined ? undefined : { from: node.from!, to: node.to };
+  };
+  const rounds = readings.map((states, which) => {
+    let round = 1;
+    return states.map((state, i) => {
+      const [from, to] = [configs[states[i - 1] ?? origin]!, configs[state]!];
+      const paths = walker.crossings(from.pc, to.pc - 1, from.before, to.before);
+      const other = readings[0][i]!;
+      // Aynı komuta iki yoldan varıldıysa ikinci okunuş ikinci yoldandır.
+      const second = which === 1 && to.pc === configs[other]!.pc && (state !== other || (i === 0 && merges));
+      if (paths[second && paths.length > 1 ? 1 : 0]) round++;
+      return round;
+    });
+  }) as [number[], number[]];
+  const places = readings.map((states) => states.map(place)) as [Reading, Reading];
+  if (rounds[0][0] === rounds[1][0]) {
+    if (rounds[0][0] === 2) for (const list of rounds) list.forEach((round, i) => (list[i] = round - 1));
+  } else {
+    // Yollar ilk harfte ayrılıyor: ondan önceki harf de görünmeli.
+    letters.unshift(letters.at(-1)!);
+    for (const list of places) list.unshift(place(origin));
+    for (const list of rounds) list.unshift(1);
+  }
+  return { word: letters.join(''), places, rounds };
+}
+
 export function judge(pattern: Pattern): Verdict {
   let reason = '';
   let doubt = false;
@@ -70,9 +113,8 @@ export function judge(pattern: Pattern): Verdict {
       continue;
     }
     const { graph, found } = result;
-    const { ops } = graph.walker.program;
     if (found.length === 0) {
-      if (!ops.some((op) => op.op === 'look' && op.behind && op.endless)) return { kind: 'safe' };
+      if (!graph.walker.program.ops.some((op) => op.op === 'look' && op.behind && op.endless)) return { kind: 'safe' };
       reason = 'döngülü geriye bakış çözümlenmiyor';
       break;
     }
@@ -82,20 +124,7 @@ export function judge(pattern: Pattern): Verdict {
       const proven = attackFor(pattern, graph, ambiguity);
       if (!proven) continue;
       if (worst && !(proven.growth.exponential && !worst.growth.exponential)) continue;
-      const pump = ambiguity.pumps[0]!;
-      const places = (states: number[]) =>
-        states.map((state) => {
-          const op = ops[graph.configs[state]!.pc - 1]!;
-          const node = op.op === 'set' ? op.node : undefined;
-          return { from: node?.from ?? 0, to: node?.to ?? 0 };
-        });
-      worst = {
-        ...proven,
-        readings: {
-          word: proven.attack.pumps[0]!.word,
-          places: [places(pump.readings[0]), places(pump.readings[1])],
-        },
-      };
+      worst = { ...proven, readings: readingsOf(graph, ambiguity.pumps[0]!) };
       if (proven.growth.exponential) break;
     }
     if (worst) return { kind: worst.growth.exponential ? 'stuck' : 'slow', ...worst };

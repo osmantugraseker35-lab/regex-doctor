@@ -4,7 +4,7 @@ import { TooBig } from './program.ts';
 import { type Repair, repair } from './repair.ts';
 
 export { type Attack, type Growth, build } from './attack.ts';
-export type { Danger, Place, Verdict } from './check.ts';
+export type { Danger, Place, Reading, Verdict } from './check.ts';
 export { type Equality, equal } from './equal.ts';
 export { type Pattern, parse } from './parse.ts';
 export type { Repair } from './repair.ts';

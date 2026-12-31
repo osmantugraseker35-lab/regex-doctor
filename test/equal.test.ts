@@ -16,7 +16,9 @@ test('bilinen çiftler', () => {
     ['a|ab', 'ab|a', 'different'],
     ['^(?:a|ab)$', '^(?:ab|a)$', 'equal'],
     ['\\s+$', '(?<!\\s)\\s+$', 'equal'],
-    ['\\s*$', '(?<!\\s)\\s*$', 'equal'],
+    ['\\s*$', '(?:(?<!\\s)\\s+)?$', 'equal'],
+    // Boşlukları alan eşleşmeden sonra ilki metnin sonunda bir de boş eşleşir.
+    ['\\s*$', '(?<!\\s)\\s*$', 'different'],
     ['a+?', 'a', 'equal'],
     ['a+', 'a+?', 'different'],
     ['^(.*?),(.*)$', '^([^,\\n\\r\\u2028\\u2029]*),(.*)$', 'equal'],
@@ -45,8 +47,7 @@ test('eşit denenler gerçek motorda hep aynı, farklı denenler verilen metinde
   for (let i = 0; i < 20_000; i++) {
     const random = rng(seed + i);
     const pattern = randomPattern(random, { looks: i % 3 === 0 });
-    const { source } = pattern;
-    const { flags } = pattern;
+    const { source, flags } = pattern;
     const other = mutate(source, flags, random);
     if (!other) continue;
     const found = compare(source, other, flags);

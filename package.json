@@ -21,11 +21,12 @@
     "dist"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
     "prepare": "tsc -p tsconfig.build.json",
     "test": "node --test \"test/*.test.ts\"",
+    "sayfa": "node build.ts",
     "tip": "tsc"
   },
   "dependencies": {
@@ -40,6 +41,8 @@
     }
   },
   "devDependencies": {
+    "@fontsource-variable/reddit-mono": "^6.0.2",
+    "@fontsource-variable/reddit-sans": "^6.0.2",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",

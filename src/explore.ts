@@ -97,6 +97,36 @@ export class Walker {
     return (holds(left) !== holds(right)) === (op.kind === 'word');
   }
 
+  /** `pc`den `target` komutuna ilk iki yol: yolda yeni bir döngü turu başlıyor mu. */
+  crossings(pc: number, target: number, before: number, after: number): boolean[] {
+    const { ops, laps } = this.program;
+    const found: boolean[] = [];
+    const path = new Set<number>();
+    let budget = 5000;
+    const go = (at: number, crossed: boolean, last = -1): void => {
+      if (found.length === 2 || budget-- <= 0) return;
+      const op = ops[at]!;
+      // Geriye atlayan, gövdenin başındaki iç döngüdür.
+      const now = crossed || (laps.has(at) && last < at);
+      const key = at * 2 + (now ? 1 : 0);
+      if (path.has(key)) return;
+      if (op.op === 'set') {
+        if (at === target) found.push(now);
+        return;
+      }
+      path.add(key);
+      if (op.op === 'split') {
+        go(op.a, now);
+        go(op.b, now);
+      } else if (op.op === 'jump') go(op.a, now, at);
+      else if (op.op === 'look') go(op.next, now);
+      else if (op.op !== 'match' && op.op !== 'done' && this.passes(at, before, after)) go(at + 1, now);
+      path.delete(key);
+    };
+    go(pc, false);
+    return found;
+  }
+
   reach(pc: number, before: number, after: number): Reach {
     const kinds = this.edgeKind + 1;
     const key = (pc * kinds + before) * kinds + after;

@@ -1,0 +1,377 @@
+@import '@fontsource-variable/reddit-sans/wght.css';
+@import '@fontsource-variable/reddit-mono/wght.css';
+
+:root {
+  color-scheme: light dark;
+  --zemin: light-dark(#eef1f0, #14191b);
+  --kagit: light-dark(#ffffff, #1d2427);
+  --yazi: light-dark(#17242b, #e3e9e8);
+  --soluk: light-dark(#52636b, #9fb0b5);
+  --cizgi: light-dark(#b9c5c6, #3b484d);
+  --bir: light-dark(#cf3b2a, #f0705d);
+  --iki: light-dark(#1a66aa, #63acec);
+  --iyi: light-dark(#1c7048, #63c795);
+  --iplik: light-dark(#ffffffb0, #14191ba0);
+  --mono: 'Reddit Mono Variable', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--zemin);
+  color: var(--yazi);
+  font: 1.0625rem/1.55 'Reddit Sans Variable', system-ui, sans-serif;
+}
+
+header,
+main {
+  width: min(100% - 2rem, 60rem);
+  margin-inline: auto;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-block: 1.25rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+p {
+  max-width: 42rem;
+  margin: 0 0 0.75rem;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+code,
+input {
+  font-family: var(--mono);
+}
+
+:focus-visible {
+  outline: 3px solid var(--iki);
+  outline-offset: 2px;
+}
+
+label {
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--soluk);
+  border-radius: 4px;
+  background: var(--kagit);
+  color: inherit;
+  font-size: 1rem;
+}
+
+#regex {
+  margin-top: 0.35rem;
+  padding: 0.85rem 1rem;
+  font-size: clamp(1.125rem, 0.9rem + 1.4vw, 1.75rem);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ornekler {
+  max-width: none;
+  margin-top: 0.75rem;
+  color: var(--soluk);
+}
+
+.ornekler button {
+  min-height: 2.25rem;
+  padding: 0 0.35rem;
+  border: 0;
+  background: none;
+  color: var(--yazi);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+#sonuc {
+  min-height: 24rem;
+  padding-top: 1.75rem;
+}
+
+#sonuc.bekliyor {
+  opacity: 0.55;
+}
+
+#sonuc section {
+  margin-top: 2.25rem;
+}
+
+.karar {
+  max-width: none;
+  margin-bottom: 0.35rem;
+  font-size: clamp(1.75rem, 1.2rem + 2.6vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.karar.kotu {
+  color: var(--bir);
+}
+
+.karar.iyi {
+  color: var(--iyi);
+}
+
+.metin {
+  overflow-wrap: anywhere;
+}
+
+.metin mark {
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bir) 18%, transparent);
+  color: inherit;
+}
+
+.metin sub {
+  margin-inline: 0.2rem 0.5rem;
+  color: var(--soluk);
+  vertical-align: baseline;
+}
+
+.hata {
+  color: var(--bir);
+  font-family: var(--mono);
+}
+
+.dugum {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: 4px;
+  background: var(--kagit);
+}
+
+.dugum svg {
+  display: block;
+}
+
+.dugum text {
+  fill: var(--yazi);
+  font-family: var(--mono);
+}
+
+.kaynak {
+  font-size: 22px;
+  white-space: pre;
+}
+
+.dugum .basla {
+  fill: var(--soluk);
+  font: 600 14px 'Reddit Sans Variable', sans-serif;
+  text-anchor: middle;
+}
+
+.harf {
+  fill: var(--zemin);
+}
+
+.harf-yazi {
+  font-size: 18px;
+  text-anchor: middle;
+}
+
+.alt {
+  stroke-width: 3;
+}
+
+.ip {
+  fill: none;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.ip.ayni {
+  stroke-width: 4;
+  opacity: 0.45;
+}
+
+.iplik {
+  fill: none;
+  stroke: var(--iplik);
+  stroke-width: 2;
+  stroke-dasharray: 3 9;
+}
+
+.iplik.ayni {
+  display: none;
+}
+
+.bir {
+  stroke: var(--bir);
+}
+
+.iki {
+  stroke: var(--iki);
+}
+
+.cozum {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 4px;
+  background: var(--kagit);
+}
+
+.cozum code {
+  flex: 1;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+ins {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--iyi) 22%, transparent);
+  text-decoration: none;
+}
+
+.kopyala {
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--soluk);
+  border-radius: 4px;
+  background: none;
+  font-weight: 600;
+}
+
+.kopyala:hover {
+  border-color: var(--yazi);
+}
+
+.yaris {
+  max-width: 40rem;
+  margin: 0.5rem 0 0;
+}
+
+.yaris svg {
+  display: block;
+  width: 100%;
+  height: 220px;
+}
+
+.olcum {
+  margin-top: 0.5rem;
+}
+
+.eksen {
+  stroke: var(--cizgi);
+}
+
+.eksen-yazi {
+  fill: var(--soluk);
+  font-size: 14px;
+}
+
+.tur {
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.dugum .tur-yazi {
+  stroke: none;
+  font: 600 14px 'Reddit Sans Variable', sans-serif;
+}
+
+.dugum .tur-yazi.bir {
+  fill: var(--bir);
+}
+
+.dugum .tur-yazi.iki {
+  fill: var(--iki);
+}
+
+.eksen-yazi.yeni {
+  fill: var(--iyi);
+}
+
+.eksen-yazi.son {
+  text-anchor: end;
+}
+
+.cizgi {
+  fill: none;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.cizgi.eski {
+  stroke: var(--bir);
+}
+
+.cizgi.yeni {
+  stroke: var(--iyi);
+}
+
+#esit,
+#kur {
+  margin-top: 3.5rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--cizgi);
+}
+
+#esit form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin-block: 1rem 1.25rem;
+}
+
+#esit label input {
+  display: block;
+  margin-top: 0.35rem;
+}
+
+#esit .karar {
+  font-size: 1.5rem;
+}
+
+pre {
+  overflow-x: auto;
+  margin: 0.75rem 0 1rem;
+  padding: 1rem;
+  border-radius: 4px;
+  background: var(--kagit);
+  font-size: 0.9375rem;
+}
+
+pre span {
+  color: var(--soluk);
+}
+
+main {
+  padding-bottom: 4rem;
+}
