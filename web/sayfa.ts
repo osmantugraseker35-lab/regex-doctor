@@ -4,6 +4,7 @@ import type { Answer, Ask } from './isci.ts';
 import { type Spot, scan } from './tara.ts';
 import type { Lap, RaceJob } from './yaris.ts';
 import { explain } from '../src/messages.ts';
+import { carry } from './dil.ts';
 import { lang, t } from './metin.ts';
 import './tema.ts';
 
@@ -460,14 +461,18 @@ const shared = () => {
     return '';
   }
 };
-input.value = shared() || '/^(\\w+\\s?)*$/';
+const unfinished = carry('kordugum-acik', () => ({ regex: input.value, left: $<HTMLInputElement>('#sol').value, right: $<HTMLInputElement>('#sag').value, code: $<HTMLTextAreaElement>('#kod').value }));
+if (unfinished) {
+  $<HTMLInputElement>('#sol').value = unfinished.left;
+  $<HTMLInputElement>('#sag').value = unfinished.right;
+  $<HTMLTextAreaElement>('#kod').value = unfinished.code;
+}
+input.value = unfinished?.regex ?? (shared() || '/^(\\w+\\s?)*$/');
 addEventListener('hashchange', () => {
   if (shared() && shared() !== input.value.trim()) {
     input.value = shared();
     run();
   }
 });
-const other = $<HTMLAnchorElement>('#dil');
-other.addEventListener('click', () => (other.hash = location.hash));
 run();
 runEqual();

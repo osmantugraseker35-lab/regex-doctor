@@ -1,55 +1,32 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Regex Doctor: kilitlenen regexleri bul, çöz</title>
-<script>
-  (() => {
-    const key = 'regex-doctor:language';
-    const url = new URL(location.href);
-    const requested = url.searchParams.get('lang');
-    let saved;
-    try { saved = localStorage.getItem(key); } catch {}
-    const lang = (requested === 'en' || requested === 'tr' ? requested : saved) === 'tr' ? 'tr' : 'en';
-    const target = 'en';
-    const destination = new URL('en/', url);
-    destination.search = url.search;
-    destination.hash = url.hash;
-    destination.searchParams.set('lang', target);
-    if (lang === target) location.replace(destination.href);
-    document.addEventListener('DOMContentLoaded', () => {
-      const link = document.getElementById('dil');
-      link.href = destination.href;
-      link.addEventListener('click', () => {
-        try { localStorage.setItem(key, target); } catch {}
-      });
-    });
-  })();
-</script>
-    <meta name="description" content="JavaScript regex'inin hangi metinle kilitlendiğini bulur, aynı eşleştiği kanıtlanmış hızlı karşılığını yazar." />
+    <title data-t="title">Regex Doctor: find regexes that hang, get a proven fix</title>
+    <meta name="description" content="Finds the string that hangs your JavaScript regex (ReDoS) and writes a fast one proven to match the same. Runs in your browser." data-t-attr="content:description" />
     <link rel="canonical" href="https://osmantugraseker35-lab.github.io/regex-doctor/" />
-    <link rel="alternate" hreflang="tr" href="https://osmantugraseker35-lab.github.io/regex-doctor/" />
-    <link rel="alternate" hreflang="en" href="https://osmantugraseker35-lab.github.io/regex-doctor/en/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Regex Doctor: kilitlenen regexleri bul, çöz" />
-    <meta property="og:description" content="JavaScript regex'inin hangi metinle kilitlendiğini bulur, aynı eşleştiği kanıtlanmış hızlı karşılığını yazar." />
+    <meta property="og:title" content="Regex Doctor: find regexes that hang, get a proven fix" />
+    <meta property="og:description" content="Finds the string that hangs your JavaScript regex (ReDoS) and writes a fast one proven to match the same. Runs in your browser." />
     <meta property="og:url" content="https://osmantugraseker35-lab.github.io/regex-doctor/" />
-    <meta property="og:image" content="https://raw.githubusercontent.com/osmantugraseker35-lab/kordugum/main/docs/paylasim.jpg" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/osmantugraseker35-lab/regex-doctor/main/docs/paylasim.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke-width='5' stroke-linecap='round'><path d='M3 22C14 22 18 10 29 10' stroke='%23d8412f'/><path d='M3 10C14 10 18 22 29 22' stroke='%231f6fb5'/></svg>" />
     <script>try { const t = localStorage.getItem('kordugum-tema'); if (t === 'koyu' || t === 'acik') document.documentElement.dataset.tema = t; } catch {}</script>
+    <script>try { var k = 'regex-doctor:language', q = new URLSearchParams(location.search).get('lang'); if (q === 'tr' || q === 'en') localStorage.setItem(k, q); else q = localStorage.getItem(k); } catch (e) {} if (q === 'tr') { document.documentElement.lang = 'tr'; document.documentElement.classList.add('bekle'); setTimeout(function () { document.documentElement.classList.add('hazir'); }, 3000); }</script>
+    <style>.bekle:not(.hazir) body { visibility: hidden; }</style>
     <link rel="stylesheet" href="sayfa.css" />
   </head>
   <body>
     <header>
-      <h1>Regex Doctor</h1>
+      <h1 data-t="name">Regex Doctor</h1>
       <nav>
-        <a id="dil" href="en/" lang="en" hreflang="en">English</a>
-        <a href="https://github.com/osmantugraseker35-lab/kordugum">Kaynak kodu</a>
-        <button type="button" class="tema" data-anahtar="kordugum-tema" data-koyu="Koyu tema" data-acik="Açık tema" hidden></button>
+        <a href="https://github.com/osmantugraseker35-lab/regex-doctor" data-t="sourceCode">Source code</a>
+        <button type="button" class="tema" data-anahtar="kordugum-tema" data-koyu="Dark theme" data-acik="Light theme" data-t-attr="data-koyu:dark;data-acik:light" hidden></button>
+        <button type="button" class="dil" data-anahtar="regex-doctor:language" lang="tr" hidden>Türkçe</button>
       </nav>
     </header>
     <main>
@@ -59,43 +36,43 @@
           <input id="regex" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" />
         </div>
         <p class="ornekler">
-          Dene:
-          <button type="button" data-regex="/^(\w+\s?)*$/">kelime listesi</button>
-          <button type="button" data-regex="/^([a-z0-9]+[-._]?)*@/i">e-posta başı</button>
-          <button type="button" data-regex="/^\s+|\s+$/g">boşluk kırpma</button>
-          <button type="button" data-regex="/^(.*?),(.*?),(.*?),x$/">virgüllü satır</button>
-          <button type="button" data-regex="/&lt;!--(.*?)--&gt;/">çözülmeyen</button>
-          <button type="button" data-regex="/^\d{4}-\d{2}-\d{2}$/">sağlam</button>
+          <span data-t="try">Try:</span>
+          <button type="button" data-regex="/^(\w+\s?)*$/" data-t="wordList">word list</button>
+          <button type="button" data-regex="/^([a-z0-9]+[-._]?)*@/i" data-t="email">start of an email</button>
+          <button type="button" data-regex="/^\s+|\s+$/g" data-t="trim">trimming spaces</button>
+          <button type="button" data-regex="/^(.*?),(.*?),(.*?),x$/" data-t="csv">comma separated row</button>
+          <button type="button" data-regex="/&lt;!--(.*?)--&gt;/" data-t="noFixSample">no fix</button>
+          <button type="button" data-regex="/^\d{4}-\d{2}-\d{2}$/" data-t="safeSample">safe</button>
         </p>
       </form>
       <div id="sonuc" aria-live="polite"></div>
 
       <section id="dosya">
-        <h2>Dosyandaki bütün regexler</h2>
-        <p>JavaScript ya da TypeScript dosyanı aç, sayfaya sürükle ya da kodu yapıştır. Dosya bilgisayarından çıkmaz.</p>
-        <label for="kod" class="gizli">Kod</label>
-        <textarea id="kod" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Kodu buraya yapıştır"></textarea>
-        <button type="button" id="dosya-ac" class="kopyala">Dosya aç</button>
+        <h2 data-t-html="heading0">Every regex in your file</h2>
+        <p data-t-html="text1">Open a JavaScript or TypeScript file, drop it here or paste the code. The file stays on your computer.</p>
+        <label for="kod" class="gizli" data-t="code">Code</label>
+        <textarea id="kod" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste code here" data-t-attr="placeholder:paste"></textarea>
+        <button type="button" id="dosya-ac" class="kopyala" data-t="openFile">Open file</button>
         <input type="file" id="dosyalar" accept=".js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx" multiple hidden />
         <div id="dosya-sonuc" aria-live="polite"></div>
       </section>
 
       <section id="esit">
-        <h2>İki regex aynı mı?</h2>
-        <p>Metin denemez, kanıtlar: ya her metinde aynı yerleri aynı gruplarla yakalarlar ya da ayrıldıkları metin çıkar.</p>
+        <h2 data-t-html="heading1">Are two regexes the same?</h2>
+        <p data-t-html="text2">This proves it instead of trying strings: either they match the same places with the same groups on every string, or you get the string where they part.</p>
         <form>
-          <label>İlki <input id="sol" spellcheck="false" autocomplete="off" autocapitalize="off" value="/(a|ab)(c|bcd)?/" /></label>
-          <label>İkincisi <input id="sag" spellcheck="false" autocomplete="off" autocapitalize="off" value="/(ab|a)(bcd|c)?/" /></label>
+          <label><span data-t="first0">First</span> <input id="sol" spellcheck="false" autocomplete="off" autocapitalize="off" value="/(a|ab)(c|bcd)?/" /></label>
+          <label><span data-t="second0">Second</span> <input id="sag" spellcheck="false" autocomplete="off" autocapitalize="off" value="/(ab|a)(bcd|c)?/" /></label>
         </form>
         <div id="esit-sonuc" aria-live="polite"></div>
       </section>
 
       <section id="kur">
-        <h2>Kendi kodunda</h2>
+        <h2 data-t-html="heading2">In your own code</h2>
         <pre><code>npm install -D github:osmantugraseker35-lab/kordugum
-npx kordugum src            <span>bulduklarını yazar</span>
-npx kordugum --duzelt src   <span>kanıtlı düzeltmeleri dosyaya işler</span></code></pre>
-        <p>ESLint kuralı da var, <a href="https://github.com/osmantugraseker35-lab/kordugum#eslint">README'de</a> anlatılıyor.</p>
+npx kordugum src         <span data-t="cliList">lists what it finds</span>
+npx kordugum --fix src   <span data-t="cliFix">writes the proven fixes to your files</span></code></pre>
+        <p data-t-html="text3">There is an ESLint rule too, see the <a href="https://github.com/osmantugraseker35-lab/regex-doctor">README</a>.</p>
       </section>
     </main>
     <script type="module" src="sayfa.js"></script>

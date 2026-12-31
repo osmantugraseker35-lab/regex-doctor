@@ -453,7 +453,8 @@ main {
   color-scheme: dark;
 }
 
-.tema {
+.tema,
+.dil {
   border: 0;
   border-radius: 0;
   background: none;
@@ -466,11 +467,13 @@ main {
 }
 
 nav a,
-.tema {
+.tema,
+.dil {
   white-space: nowrap;
 }
 
-.tema[hidden] {
+.tema[hidden],
+.dil[hidden] {
   display: none;
 }
 

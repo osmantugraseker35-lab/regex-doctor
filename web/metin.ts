@@ -1,6 +1,6 @@
-import type { Lang } from '../src/messages.ts';
+import { lang, translate } from './dil.ts';
 
-export const lang: Lang = document.documentElement.lang === 'en' ? 'en' : 'tr';
+export { lang };
 
 const number = new Intl.NumberFormat(lang);
 const n = (value: number) => number.format(value);
@@ -125,3 +125,65 @@ const en: typeof tr = {
 };
 
 export const t = lang === 'en' ? en : tr;
+
+/** index.html'deki yazılar. */
+const enPage = {
+  name: 'Regex Doctor',
+  title: 'Regex Doctor: find regexes that hang, get a proven fix',
+  description: 'Finds the string that hangs your JavaScript regex (ReDoS) and writes a fast one proven to match the same. Runs in your browser.',
+  sourceCode: 'Source code',
+  dark: 'Dark theme',
+  light: 'Light theme',
+  try: 'Try:',
+  wordList: 'word list',
+  email: 'start of an email',
+  trim: 'trimming spaces',
+  csv: 'comma separated row',
+  noFixSample: 'no fix',
+  safeSample: 'safe',
+  heading0: 'Every regex in your file',
+  heading1: 'Are two regexes the same?',
+  heading2: 'In your own code',
+  text1: 'Open a JavaScript or TypeScript file, drop it here or paste the code. The file stays on your computer.',
+  text2: 'This proves it instead of trying strings: either they match the same places with the same groups on every string, or you get the string where they part.',
+  text3: 'There is an ESLint rule too, see the <a href="https://github.com/osmantugraseker35-lab/kordugum#in-english">README</a>.',
+  code: 'Code',
+  paste: 'Paste code here',
+  openFile: 'Open file',
+  first0: 'First',
+  second0: 'Second',
+  cliList: 'lists what it finds',
+  cliFix: 'writes the proven fixes to your files',
+};
+
+const trPage: typeof enPage = {
+  name: 'kördüğüm',
+  title: 'kördüğüm: kilitlenen regexleri bul, çöz',
+  description: 'JavaScript regex\'inin hangi metinle kilitlendiğini bulur, aynı eşleştiği kanıtlanmış hızlı karşılığını yazar.',
+  sourceCode: 'Kaynak kodu',
+  dark: 'Koyu tema',
+  light: 'Açık tema',
+  try: 'Dene:',
+  wordList: 'kelime listesi',
+  email: 'e-posta başı',
+  trim: 'boşluk kırpma',
+  csv: 'virgüllü satır',
+  noFixSample: 'çözülmeyen',
+  safeSample: 'sağlam',
+  heading0: 'Dosyandaki bütün regexler',
+  heading1: 'İki regex aynı mı?',
+  heading2: 'Kendi kodunda',
+  text1: 'JavaScript ya da TypeScript dosyanı aç, sayfaya sürükle ya da kodu yapıştır. Dosya bilgisayarından çıkmaz.',
+  text2: 'Metin denemez, kanıtlar: ya her metinde aynı yerleri aynı gruplarla yakalarlar ya da ayrıldıkları metin çıkar.',
+  text3: 'ESLint kuralı da var, <a href="https://github.com/osmantugraseker35-lab/kordugum#eslint">README\'de</a> anlatılıyor.',
+  code: 'Kod',
+  paste: 'Kodu buraya yapıştır',
+  openFile: 'Dosya aç',
+  first0: 'İlki',
+  second0: 'İkincisi',
+  cliList: 'bulduklarını yazar',
+  cliFix: 'kanıtlı düzeltmeleri dosyaya işler',
+};
+
+export const words = { en: { ...en, ...enPage }, tr: { ...tr, ...trPage } };
+translate(words[lang]);

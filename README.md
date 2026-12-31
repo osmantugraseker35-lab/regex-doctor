@@ -1,4 +1,55 @@
-# kördüğüm
+# Regex Doctor
+
+[Türkçe](#türkçe-kördüğüm)
+
+Finds JavaScript regexes that hang on a hostile string (ReDoS), shows the string, and writes a replacement that is proven to match exactly the same way.
+
+**[Try it in the browser](https://osmantugraseker35-lab.github.io/regex-doctor/)**: paste a regex, or open a source file.
+
+```sh
+npx github:osmantugraseker35-lab/regex-doctor src
+```
+
+```
+src/a.js:1:11  exponential  /^(\w+\s?)*$/
+  ~56 characters take one second: "aaa" + "a aa" × n + "!"
+  /^(\w+(?!\w)\s?)*$/  matches the same, linear
+1 regex, 1 exponential, 0 slow, 0 undecided
+```
+
+It takes files, folders or a single `'/regex/'`. The exit code is 1 when something is found.
+
+| Option | |
+| --- | --- |
+| `--fix` | Writes the proven fixes to the files |
+| `--max-length 5000` | Leaves out regexes that need a longer string than this to hang for a second, 100000 by default |
+| `--all` | Lists the undecided ones too |
+| `--json` | Prints the result as JSON |
+| `--lang en` | Language of the output, the system language by default |
+
+To skip a regex, write `kordugum: ignore` on its line or the line above.
+
+ESLint, with `npm install -D github:osmantugraseker35-lab/regex-doctor`:
+
+```js
+import kordugum from 'kordugum/eslint';
+
+export default [kordugum.configs.recommended];
+```
+
+`eslint --fix` applies the fixes. To change the limit: `'kordugum/slow-regex': ['error', { maxLength: 5000 }]`
+
+**How it works.** The regex becomes an automaton and is checked for strings that can be read along many paths. A candidate fix is kept only after both engines are walked side by side through every state they can reach, including capture groups and match position. One differing state throws the candidate away.
+
+In 23,704 regexes collected from popular npm packages it found 76 exponential ones, and all 76 really did hang Node.
+
+## Download
+
+If you use the old `kordugum.exe`, it cannot update itself: download `regex-doctor.exe` once by hand. Your saved data stays.
+
+[regex-doctor.exe](https://github.com/osmantugraseker35-lab/regex-doctor/releases/latest/download/regex-doctor.exe) for Windows runs the same page as the browser demo, no installation. It is unsigned, so Windows warns on first launch: "More info", then "Run anyway". It needs WebView2, which Windows 11 includes, and checks GitHub for an update once at each launch.
+
+## Türkçe: kördüğüm
 
 JavaScript regex'lerinden hangisinin hangi metinle kilitlendiğini bulur. Yerine, her metinde aynı eşleştiğini kanıtladığı hızlı karşılığını yazar.
 
@@ -12,6 +63,8 @@ JavaScript regex'lerinden hangisinin hangi metinle kilitlendiğini bulur. Yerine
 
 ## İndir
 
+Eski `kordugum.exe` dosyasını kullanıyorsan kendini güncelleyemez: `regex-doctor.exe` dosyasını bir kez elle indir. Kayıtların durur.
+
 Windows için [regex-doctor.exe](https://github.com/osmantugraseker35-lab/regex-doctor/releases/latest/download/regex-doctor.exe): indirip çift tıkla, kurulum istemez. Deneme sayfasının aynısıdır.
 
 Exe imzasız olduğu için Windows ilk açılışta uyarır: "Ek bilgi", sonra "Yine de çalıştır". WebView2 ister, Windows 11'de hazır gelir. Her açılışta bir kez yeni sürüm için GitHub'a bakar.
@@ -19,7 +72,7 @@ Exe imzasız olduğu için Windows ilk açılışta uyarır: "Ek bilgi", sonra "
 ## Kullanım
 
 ```sh
-npx github:osmantugraseker35-lab/kordugum src
+npx github:osmantugraseker35-lab/regex-doctor src
 ```
 
 ```
@@ -47,7 +100,7 @@ Bir regex'i atlamak için aynı satıra ya da üstüne `kordugum: yoksay` yaz.
 ### ESLint
 
 ```sh
-npm install -D github:osmantugraseker35-lab/kordugum
+npm install -D github:osmantugraseker35-lab/regex-doctor
 ```
 
 ```js
@@ -106,53 +159,6 @@ Testler rastgele regex üretip sonuçları Node'un kendi motoruyla karşılaşt�
 - `lastIndex` elle ayarlanıyorsa eklenen `(?<!…)` sonucu değiştirebilir.
 - Yazılan süre motorun ortalama hızına göre tahmindir. Yeni Chrome `/a+b/` gibi döngüyle başlayan regexlerin bir kısmını kendisi hızlandırıyor, Node 26 henüz yapmıyor.
 - `new RegExp(…)` yalnızca sabit metinle çağrılmışsa görülür. Sabit metinle çağrılanlar bildirilir ama dosyada değiştirilmez.
-
-## English
-
-Finds JavaScript regexes that hang on a hostile string (ReDoS), shows the string, and writes a replacement that is proven to match exactly the same way.
-
-**[Try it in the browser](https://osmantugraseker35-lab.github.io/regex-doctor/en/)**: paste a regex, or open a source file.
-
-```sh
-npx github:osmantugraseker35-lab/kordugum src
-```
-
-```
-src/a.js:1:11  exponential  /^(\w+\s?)*$/
-  ~56 characters take one second: "aaa" + "a aa" × n + "!"
-  /^(\w+(?!\w)\s?)*$/  matches the same, linear
-1 regex, 1 exponential, 0 slow, 0 undecided
-```
-
-It takes files, folders or a single `'/regex/'`. The exit code is 1 when something is found.
-
-| Option | |
-| --- | --- |
-| `--fix` | Writes the proven fixes to the files |
-| `--max-length 5000` | Leaves out regexes that need a longer string than this to hang for a second, 100000 by default |
-| `--all` | Lists the undecided ones too |
-| `--json` | Prints the result as JSON |
-| `--lang en` | Language of the output, the system language by default |
-
-To skip a regex, write `kordugum: ignore` on its line or the line above.
-
-ESLint, with `npm install -D github:osmantugraseker35-lab/kordugum`:
-
-```js
-import kordugum from 'kordugum/eslint';
-
-export default [kordugum.configs.recommended];
-```
-
-`eslint --fix` applies the fixes. To change the limit: `'kordugum/slow-regex': ['error', { maxLength: 5000 }]`
-
-**How it works.** The regex becomes an automaton and is checked for strings that can be read along many paths. A candidate fix is kept only after both engines are walked side by side through every state they can reach, including capture groups and match position. One differing state throws the candidate away.
-
-In 23,704 regexes collected from popular npm packages it found 76 exponential ones, and all 76 really did hang Node.
-
-### Download
-
-[regex-doctor.exe](https://github.com/osmantugraseker35-lab/regex-doctor/releases/latest/download/regex-doctor.exe) for Windows runs the same page as the browser demo, no installation. It is unsigned, so Windows warns on first launch: "More info", then "Run anyway". It needs WebView2, which Windows 11 includes, and checks GitHub for an update once at each launch.
 
 ## Geliştirme
 
