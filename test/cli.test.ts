@@ -69,3 +69,13 @@ new RuleTester().run('yavas-regex', plugin.rules['yavas-regex'], {
     { code: "new RegExp('a+b')", output: null, errors: [{ messageId: 'slow' }] },
   ],
 });
+
+test('sistem Türkçe olsa da varsayılan İngilizce, --lang tr ile Türkçe', () => {
+  const env = { ...process.env, NO_COLOR: '1', LC_ALL: 'tr_TR.UTF-8', LANG: 'tr_TR.UTF-8' };
+  const turkish = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env });
+  assert.match(turkish('--help').stdout, /^kordugum \[options\][^]*--lang <tr\|en> +language of the output, English by default/);
+  assert.equal(turkish('/^a+$/').stderr, '1 regex, 0 exponential, 0 slow, 0 undecided\n');
+  assert.match(turkish('--lang', 'tr', '--help').stdout, /^kordugum \[seçenekler\]/);
+  const [en, tr] = ['en', 'tr'].map((lang) => turkish('--json', '--lang', lang, '/^(a+)+$/', '/\\p{RGI_Emoji}+/v'));
+  assert.deepEqual([en!.status, en!.stdout], [tr!.status, tr!.stdout]);
+});

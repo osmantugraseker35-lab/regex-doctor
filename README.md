@@ -23,7 +23,7 @@ If you use the old `kordugum.exe`, it cannot update itself: download `regex-doct
 ## Usage
 
 ```sh
-npx github:osmantugraseker35-lab/regex-doctor src --lang en
+npx github:osmantugraseker35-lab/regex-doctor src
 ```
 
 ```
@@ -41,7 +41,7 @@ It takes files, folders or a single `'/regex/'`. The exit code is 1 when somethi
 | `--max-length 5000` | Leaves out regexes that need a longer string than this to hang for a second, 100000 by default |
 | `--all` | Lists the undecided ones too |
 | `--json` | Prints the result as JSON |
-| `--lang en` | Language of the output, the system language by default |
+| `--lang tr` | Language of the output, English by default |
 
 To skip a regex, write `kordugum: ignore` on its line or the line above.
 
@@ -147,7 +147,7 @@ Exe imzasız olduğu için Windows ilk açılışta uyarır: "Ek bilgi", sonra "
 ## Kullanım
 
 ```sh
-npx github:osmantugraseker35-lab/regex-doctor src
+npx github:osmantugraseker35-lab/regex-doctor src --lang tr
 ```
 
 ```
@@ -168,7 +168,7 @@ Dosya, klasör ya da tek bir `'/regex/'` verilebilir. Bulgu varsa çıkış kodu
 | `--uzunluk 5000` | Bir saniye sürmesi için bundan uzun metin gerekiyorsa bildirmez, varsayılanı 100000 |
 | `--hepsi` | Karar verilemeyenleri de yazar |
 | `--json` | Sonucu JSON olarak yazar |
-| `--dil en` | Yazıları İngilizce verir, verilmezse sistemin dili kullanılır |
+| `--lang tr` | Yazıları Türkçe verir, verilmezse İngilizce |
 
 Bir regex'i atlamak için aynı satıra ya da üstüne `kordugum: yoksay` yaz.
 

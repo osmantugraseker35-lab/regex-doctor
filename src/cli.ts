@@ -5,7 +5,7 @@ import { parseArgs, styleText } from 'node:util';
 import type { Attack } from './attack.ts';
 import { type Found, extract } from './extract.ts';
 import { type Report, inspect } from './index.ts';
-import { type Lang, explain, systemLang } from './messages.ts';
+import { type Lang, explain } from './messages.ts';
 
 const tr = {
   help: `kordugum [seçenekler] [dosya, klasör ya da /regex/ ...]
@@ -14,7 +14,7 @@ const tr = {
   --uzunluk <n>   bir saniyelik kilitlenme bundan uzun metin istiyorsa bildirme (100000)
   --hepsi         karar verilemeyenleri de yaz
   --json          sonucu JSON olarak yaz
-  --dil <tr|en>   yazıların dili, verilmezse sistemin dili
+  --lang <tr|en>  yazıların dili, verilmezse İngilizce
 
 Bir satırı atlamak için o satıra ya da üstüne "kordugum: yoksay" yaz.
 Bulgu varsa çıkış kodu 1, kullanım hatasında 2.`,
@@ -36,7 +36,7 @@ const en: typeof tr = {
   --max-length <n>  do not report if hanging for a second takes a longer string (100000)
   --all             also list the ones it could not decide
   --json            print the result as JSON
-  --lang <tr|en>    language of the output, the system language by default
+  --lang <tr|en>    language of the output, English by default
 
 To skip a line, write "kordugum: ignore" on it or above it.
 Exit code is 1 when something is found, 2 on wrong usage.`,
@@ -52,7 +52,7 @@ Exit code is 1 when something is found, 2 on wrong usage.`,
 };
 
 const texts = { tr, en };
-let lang: Lang = systemLang();
+let lang: Lang = 'en';
 
 const SOURCES = '**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}';
 const SKIP = /^(?:node_modules|\.git|dist.*|build|coverage)$|\.min\.|\.d\.[cm]?ts$/;
