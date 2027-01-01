@@ -80,6 +80,8 @@ equal(parse('a|ab'), parse('ab|a'));  // { kind: 'different', text: 'ab' }
 
 **Proof.** The old and new regex are walked side by side. Each state holds the next paths of both engines in priority order, with where each capture group starts. The number of reachable states is finite, so all are visited. If even one matches differently, the fix is thrown away and you keep the string on which they differ. Match position, groups and the following matches are compared, so `replace` and `split` give the same result too.
 
+The reasoning behind the proof is in [docs/design.md](docs/design.md).
+
 ## Measurements
 
 On 23,704 distinct regexes collected from popular npm packages, totals only:
